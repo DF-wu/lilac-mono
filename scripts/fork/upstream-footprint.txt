@@ -4,16 +4,16 @@
 
 .env.example  # documents fork-only environment variables
 .github/workflows/ci.yml  # container variant matrix and the upstream-footprint job
-.github/workflows/release.yaml  # F21: Verified candidate, publication freshness and single image-tag ownership
+.github/workflows/release.yaml  # F21: verified publication, Catalina Mono release title and stable repository ID for Core tag ownership
 .gitignore  # ignores local agent state directories
 .oxfmtrc.json  # ignores local agent state directories
 Dockerfile  # container identity variants (CONTAINER_USER/UID build args)
-DEVELOPMENT.md  # PR119: distinguishes bounded SSH stdin/process cleanup from output draining
+DEVELOPMENT.md  # Catalina Mono project identity and PR119 bounded SSH cleanup guidance
 MIGRATIONS.md  # F16/F23: offline historical blob cutover, current compatibility and rollback boundaries
-PROJECT.md  # documents fork surfaces/providers and aligns imported Result and tool-call containment guidance
-README.md  # fork entry point; describes fork features and maintenance
+PROJECT.md  # Catalina Mono project identity, fork surfaces/providers, and imported Result and tool-call containment guidance
+README.md  # Catalina Mono entry point, upstream attribution, fork features and maintenance
 __tests__/docker-build-script.test.ts  # covers the container identity variants
-__tests__/release-gate.test.ts  # F21: Verified candidate, publication freshness and single image-tag ownership
+__tests__/release-gate.test.ts  # F21: verified publication and Catalina Mono Core tag ownership after a repository rename
 apps/core/package.json  # grammY dependency
 apps/core/scripts/generate-config-schemas.ts  # fail-closed Zod conversion and version-correct legacy web provider aliases
 apps/core/scripts/generate-design-tool-activities.ts  # includes the existing fork workflow content format in generated fixture types
@@ -109,16 +109,16 @@ apps/tool-bridge/index.ts  # preserves lazy runtime configuration for content.in
 apps/web/src/cache.ts  # issue #111: transaction-derived persistent cache recency across clock ties
 apps/web/src/generated/tool-activities.ts  # generated from fork tool definitions and workflow progress content
 apps/web/tests/cache.test.ts  # issue #111: recache, cross-instance ordering, capacity and safe-integer regressions
-bun.lock  # grammY (Telegram Bot API) dependency
+bun.lock  # Catalina Mono private workspace name and grammY dependency
 compose.yaml  # container identity variants, native surface port and optional native Discord webhook forwarding
 docker/direct-entrypoint.sh  # restores configured image identity/home and preserves the direct-launch contract
 docker/verify-image.sh  # verifies the container identity variants
 docs/core-config-migrations.md  # documents fork v2 config keys
 docs/docker-deployment.md  # documents container identity variants and optional native Discord recording setup
 docs/heartbeat.md  # clarifies that the fork's Telegram surface is not a heartbeat default destination
-docs/installation.md  # documents fork releases and variant-specific data ownership
+docs/installation.md  # distinguishes Catalina Mono releases and documents variant-specific data ownership
 docs/native-surface.md  # documents fork-only Discord recording and browser dictation setup, delivery guarantees, and limits
-package.json  # fork:footprint script and scripts/fork lint, format, and typecheck coverage
+package.json  # Catalina Mono private workspace name and fork lint, format, typecheck and footprint commands
 packages/agent/adapters/ai-sdk/adapter.ts  # executes parsed local tool calls on nonstandard finish reasons
 packages/agent/auto-compaction.ts  # applies the existing current-input boundary in compaction preflight; selection policy is owned by this upstream module
 packages/agent/tests/ai-sdk-pi-agent.test.ts  # nonstandard finish reason tool calls

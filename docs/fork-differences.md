@@ -2,7 +2,7 @@
 
 Language: [`English (primary / canonical)`](./fork-differences.md) · [`Traditional Chinese (translation)`](./fork-differences.zh-TW.md)
 
-This document describes the current differences between [`DF-wu/lilac-mono`](https://github.com/DF-wu/lilac-mono) and [`stanley2058/lilac-mono`](https://github.com/stanley2058/lilac-mono).
+This document describes the current differences between [Catalina Mono](https://github.com/DF-wu/lilac-mono) and upstream [Lilac Mono](https://github.com/stanley2058/lilac-mono).
 
 This sync integrates upstream [`2857d307`](https://github.com/stanley2058/lilac-mono/commit/2857d3076fee6561e86e94b97d78173715f0af61), preserving fork main `4ea32098`, including the fork-integration consolidation and MP4 dictation updates. Named OpenAI-compatible servers and worker memory watchdogs are inherited upstream. The fork applies its tool-image view to both legacy and named chat endpoints and reuses named selection for Responses search. The broad attachment-removal retry is intentionally omitted: ambiguous provider rejections must not remove unrelated evidence or rewrite canonical history.
 

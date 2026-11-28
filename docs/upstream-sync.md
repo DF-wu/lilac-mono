@@ -1,12 +1,14 @@
 # Upstream synchronization
 
 `.github/workflows/sync-upstream.yml` checks `stanley2058/lilac-mono/main` every
-six hours and can also be started from **Actions → Sync Upstream → Run workflow**.
+six hours for Catalina Mono and can also be started from **Actions → Sync Upstream → Run workflow**.
 Clean merges update `main` only after the existing full CI passes. **Only Git
 conflicts create a review PR. Claude analyzes conflicts but never repairs code
 or resolves them.** No local agent service or GitHub App is required. Only the
 conflict review branch needs one extra repository secret,
 [`SYNC_UPSTREAM_TOKEN`](#review-branch-token).
+
+The job identifies the fork by GitHub repository ID. See the [repository rename guide](./catalina-mono.md) for the slug change and GHCR package path.
 
 ## Workflow
 

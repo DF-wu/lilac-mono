@@ -1,4 +1,4 @@
-# Lilac Documentation
+# Catalina Mono 文件
 
 這裡收錄 root README 以外的操作與設計文件。`README.md` 是本 repository 的規範入口與 canonical 文件；首次使用請先閱讀 [`../README.md`](../README.md)。繁體中文翻譯請見 [`../README.zh-TW.md`](../README.zh-TW.md)，再依需求進入下列主題。
 
@@ -9,6 +9,7 @@
 | 文件 | 內容 |
 | --- | --- |
 | [`fork-differences.zh-TW.md`](./fork-differences.zh-TW.md) | 本 fork 與 upstream 的現行差異、限制、同步政策與已 upstreamed 貢獻 |
+| [`catalina-mono.md`](./catalina-mono.md) | 專案名稱、改名盤點、相容性與 GitHub 切換步驟 |
 | [`upstream-sync.md`](./upstream-sync.md) | 上游同步流程、衝突審查與映像發布 |
 | [`fork-review-2026-10-22.md`](./fork-review-2026-10-22.md) | 對照 upstream `4f7eedb8` 的 fork 維護審查：保留的擴充、移除的補丁、修正與驗證限制 |
 | [`../PROJECT.md`](../PROJECT.md) | Core 的持久架構、名詞、workspace 擁有權、信任邊界與持久化指南 |

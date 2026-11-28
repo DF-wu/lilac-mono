@@ -15,7 +15,8 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  # Keep deployments pulling the same package after renaming the Catalina Mono repository.
+  IMAGE_NAME: ${{ github.repository_id == '1156960791' && 'df-wu/lilac-mono' || github.repository }}
   PUBLISH_SHA: ${{ inputs.verified_sha || github.event.workflow_run.head_sha || github.sha }}
 
 permissions:
