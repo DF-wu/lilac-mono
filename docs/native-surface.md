@@ -36,13 +36,16 @@ cannot guarantee cancellation of work already admitted by the service.
 
 In **Settings → Keybindings** (keyboard shortcuts), select **Hold to dictate**, press your chosen chord, and
 save it. It starts **Unassigned**; configuring ASR alone never enables a microphone shortcut.
-Existing custom and unassigned shortcuts are preserved. For example, `Ctrl+Alt+M` (`Cmd+Option+M`
-on macOS) is unused by Lilac's default bindings and was tested with the synthetic browser fixture.
-This is an example, not a default; choose a combination that works with your browser and OS.
+Existing custom and unassigned shortcuts are preserved. For example, `Ctrl+Alt+M` on non-Mac keyboards
+is unused by Lilac's default bindings and was tested with the synthetic browser fixture.
+This is an example, not a default. On macOS, choose a chord your browser and OS pass through;
+check [Apple's Mac keyboard shortcuts](https://support.apple.com/en-us/102650) for system conflicts.
 The settings recorder reports existing shortcut conflicts and browser/editing warnings.
 
 With an editable chat open and dictation configured, hold the assigned chord while speaking.
-Release the main key **or any required modifier** to stop and transcribe once. The result is appended
+Release the main key **or any required modifier** to stop and transcribe once. On macOS, if releasing
+the main key while holding Cmd does not stop recording, release Cmd to stop and transcribe.
+The result is appended
 to the current editable draft and is never sent automatically. Safe bindings work with the composer
 focused or with normal chat focus; editing shortcuts keep their existing priority. Settings, menus,
 shortcut recording, and assistant selection overlays block dictation shortcuts. The microphone

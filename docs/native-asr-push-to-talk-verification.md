@@ -68,8 +68,7 @@ bun run fork:footprint -- --strict --upstream=0687b3a96ee403ecaebb362375b661b5c7
 
 The browser script writes `browser-results.json`, `keyboard-settings.png`, `held-recording.png`, and
 `editable-result.png`. The recorded task evidence additionally includes `keyboard-settings-mobile.png`,
-`design-system.png`, complete gate/build logs and the pristine footprint comparison. Local artifact
-directory: `/home/df/.t3/artifacts/native-asr-push-to-talk-20261129`.
+`design-system.png`, complete gate/build logs and the pristine footprint comparison.
 
 ## Limits
 
