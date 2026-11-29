@@ -30,11 +30,11 @@ SHA-256 checksum. Interactive input comes from the terminal, so the piped shell 
 your prompt responses.
 
 This command selects the upstream Lilac Mono release. To install Catalina Mono, choose a tag from the
-[fork releases](https://github.com/DF-wu/lilac-mono/releases), replace `<release-tag>`, and run:
+[fork releases](https://github.com/DF-wu/catalina-mono/releases), replace `<release-tag>`, and run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DF-wu/lilac-mono/main/install.sh |
-  LILAC_RELEASE_BASE_URL='https://github.com/DF-wu/lilac-mono/releases/download/<release-tag>' bash
+curl -fsSL https://raw.githubusercontent.com/DF-wu/catalina-mono/main/install.sh |
+  LILAC_RELEASE_BASE_URL='https://github.com/DF-wu/catalina-mono/releases/download/<release-tag>' bash
 ```
 
 Use the arrow keys to navigate menus and Enter to select. Press Escape or Ctrl+C to cancel.

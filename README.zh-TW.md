@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/DF-wu/lilac-mono/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/DF-wu/lilac-mono/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/DF-wu/catalina-mono/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/DF-wu/catalina-mono/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/stanley2058/lilac-mono"><img alt="Upstream" src="https://img.shields.io/badge/upstream-stanley2058%2Flilac--mono-6f42c1"></a>
   <a href="./package.json"><img alt="Bun 1.4.5" src="https://img.shields.io/badge/Bun-1.4.5-14151a?logo=bun&logoColor=white"></a>
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-2ea44f"></a>
@@ -93,8 +93,8 @@ Git conflict 仍由 fork review PR 交由人工解決。這次對齊 upstream �
 需求：Docker Compose 2.30 以上、Bun 1.4.5，以及至少一組符合 `models.main` 設定的 model provider credential。只有啟用 Discord 時才需要有效的 `DISCORD_TOKEN`；各 surface 的 allowlist 依然採 fail-closed 設計。
 
 ```bash
-git clone https://github.com/DF-wu/lilac-mono.git
-cd lilac-mono
+git clone https://github.com/DF-wu/catalina-mono.git
+cd catalina-mono
 bun install
 
 cp .env.example .env
@@ -312,7 +312,7 @@ bun run fmt:check
 
 `.github/workflows/sync-upstream.yml` 每 6 小時檢查 upstream `main`。乾淨合併先在候選分支建立 commit，通過完整 CI 後才快轉更新 `main` 並發布映像。只有 Git 衝突會開 PR 並要求 `Catalina-df` review；Claude Action 提供唯讀分析，不自動修復程式或解衝突。詳見 [workflow 與 prompt 設定](./docs/upstream-sync.md)。
 
-- 本 fork 新功能、部署 workflow、Telegram、OpenAI `web.search` 或相容式圖像生成問題：請在 [Catalina Mono 的 issue tracker](https://github.com/DF-wu/lilac-mono/issues) 回報。
+- 本 fork 新功能、部署 workflow、Telegram、OpenAI `web.search` 或相容式圖像生成問題：請在 [Catalina Mono 的 issue tracker](https://github.com/DF-wu/catalina-mono/issues) 回報。
 - 可在未修改 upstream 重現的問題：先確認 upstream 狀態，再向 [`stanley2058/lilac-mono`](https://github.com/stanley2058/lilac-mono/issues) 回報。
 - 歷史上由本 fork 回饋並已被 upstream 接收的功能，不再列為當前差異。清單見 [`docs/fork-differences.zh-TW.md`](./docs/fork-differences.zh-TW.md#已被上游接收的貢獻)。
 - Fork 的行為放在 fork 自有模組；upstream 檔案只保留很薄的接縫。`bun run fork:footprint` 會把每個被修改的 upstream 檔案對照 [`scripts/fork/upstream-footprint.txt`](./scripts/fork/upstream-footprint.txt)，[`docs/fork-differences.zh-TW.md`](./docs/fork-differences.zh-TW.md#fork-程式碼配置) 則列出每項功能對應的模組與接縫。
@@ -331,10 +331,10 @@ bun run fmt:check
 
 ## Star 趨勢
 
-<a href="https://www.star-history.com/?repos=DF-wu/lilac-mono&amp;type=date">
+<a href="https://www.star-history.com/?repos=DF-wu/catalina-mono&amp;type=date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date&amp;theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date" />
-    <img alt="Catalina Mono 的 GitHub 星數隨時間變化圖" src="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DF-wu/catalina-mono&amp;type=Date&amp;theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=DF-wu/catalina-mono&amp;type=Date" />
+    <img alt="Catalina Mono 的 GitHub 星數隨時間變化圖" src="https://api.star-history.com/svg?repos=DF-wu/catalina-mono&amp;type=Date" />
   </picture>
 </a>
