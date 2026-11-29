@@ -1,14 +1,19 @@
 {
-  "name": "Lilac",
-  "short_name": "Lilac",
+  "name": "Catalina Mono",
+  "short_name": "Catalina",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "icons": [
     {
-      "src": "/apple-touch-icon.png",
-      "sizes": "180x180",
+      "src": "/catalina-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/catalina-512.png",
+      "sizes": "512x512",
       "type": "image/png"
     }
   ]

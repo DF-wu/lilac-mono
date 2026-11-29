@@ -29,7 +29,7 @@ import { AvatarConnectionContext } from "./components/ui/avatar";
 import { defaultRightPanel } from "./panel-store";
 import { WorkspacePanels, WorkspaceSidePanel } from "./components/WorkspacePanels";
 import { PanelToggleButton } from "./components/PanelToggleButton";
-import { Wordmark } from "./components/LilacMark";
+import { Wordmark } from "./components/Wordmark";
 import { NativeSubagentProvider, RightPanelToggle } from "./components/SubagentPanel";
 import { useLocation, useNavigate, useMatch, useRouter } from "@tanstack/react-router";
 import {

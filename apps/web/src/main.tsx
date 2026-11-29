@@ -5,6 +5,7 @@ import { SurfaceVisibilityContext } from "./components/ui/surface-visibility";
 import { Outlet, RouterProvider, useMatch } from "@tanstack/react-router";
 import { createAppRouter } from "./router";
 import { Button } from "./components/ui/button";
+import { Wordmark } from "./components/Wordmark";
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Result } from "better-result";
@@ -138,21 +139,27 @@ function Root() {
   if (state.kind === "starting")
     return (
       <div className="login-shell w-[min(100%_-_calc(var(--ui-space-unit)*8),_24rem)] min-h-dvh mx-auto flex flex-col justify-center gap-6 py-12">
-        <h1>Lilac</h1>
+        <h1>
+          <Wordmark className="text-2xl" />
+        </h1>
         <ConnectionLoading />
       </div>
     );
   if (state.kind === "offline")
     return (
       <main className="login-shell w-[min(100%_-_calc(var(--ui-space-unit)*8),_24rem)] min-h-dvh mx-auto flex flex-col justify-center gap-6 py-12">
-        <h1>Lilac</h1>
+        <h1>
+          <Wordmark className="text-2xl" />
+        </h1>
         <Button onClick={start}>Reconnect</Button>
       </main>
     );
   if (state.kind === "login")
     return (
       <main className="login-shell w-[min(100%_-_calc(var(--ui-space-unit)*8),_24rem)] min-h-dvh mx-auto flex flex-col justify-center gap-6 py-12">
-        <h1>Lilac</h1>
+        <h1>
+          <Wordmark className="text-2xl" />
+        </h1>
         {state.signingOut ? <p role="status">Signing out…</p> : null}
         {state.logoutFailed ? (
           <Button disabled={state.signingOut} onClick={logout}>

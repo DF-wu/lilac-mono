@@ -213,7 +213,7 @@ apps/core/tests/surface/bridge/subagent-profile-parity.test.ts  # PR119: verifie
 apps/core/tests/surface/discord/discord-thread-control.test.ts  # PR119: covers configuration failure and exact Panic identity on Discord reads
 apps/core/tests/tools/bash-output-sanitizer.test.ts  # PR119: verifies a spill Panic stops before another stream read
 apps/remote-runner/src/glob.rs  # PR119: preserves matched paths independently of successful metadata lookup
-apps/web/src/main.tsx  # PR119: reloads auth settings when the subscribed client is already online
+apps/web/src/main.tsx  # Catalina Mono sign-in wordmark and PR119 auth settings reload
 packages/utils/builtin-skills/visualize/SKILL.md  # PR119: documents run-scoped preview paths and required asset prebundling
 packages/utils/builtin-skills/visualize/scripts/build.ts  # PR119: decodes HTML asset URLs and rejects unsupported document bases
 scripts/architecture/analyzer.ts  # PR119: recognizes wrapped named Result continuation handlers
@@ -258,3 +258,14 @@ apps/web/src/shortcuts.tsx  # leaves hold-to-dictate dispatch to the eligible co
 apps/web/src/components/KeybindingsSettings.tsx  # describes press/release behavior in the existing shortcut recorder
 apps/web/tests/keybindings.test.ts  # covers saved-binding compatibility, strict validation, and modifier-first release
 apps/web/src/design-system/Controls.tsx  # renders the production shortcut settings including hold-to-dictate in the gallery
+
+# --- Catalina Mono branding
+apps/web/index.html  # Catalina Mono browser title
+apps/web/public/apple-touch-icon.png  # Catalina Mono Apple home-screen icon
+apps/web/public/manifest.webmanifest  # Catalina Mono app name and install icons
+apps/web/src/App.tsx  # uses the Catalina Mono sidebar wordmark
+apps/web/src/DesignSystem.tsx  # presents the Catalina Mono design system and logo
+apps/web/src/assets/logo.svg  # shared Catalina Mono brand mark
+apps/web/src/components/LilacMark.tsx  # replaced by the Catalina Mono wordmark
+apps/web/src/design-system/Layout.tsx  # uses the production Catalina Mono wordmark specimen
+apps/web/src/styles.css  # removes the flower mark styles and aligns the sign-in heading

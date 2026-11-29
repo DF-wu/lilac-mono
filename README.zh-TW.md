@@ -1,6 +1,10 @@
 # Catalina Mono
 
 <p align="center">
+  <img src="apps/web/src/assets/logo.svg" alt="Catalina Mono 標誌" width="120">
+</p>
+
+<p align="center">
   <strong>面向 Web、Discord、Telegram、GitHub 與本機終端的事件驅動 AI Agent Runtime</strong>
 </p>
 
