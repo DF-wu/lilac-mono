@@ -180,7 +180,7 @@ describe("Discord thread control", () => {
     expect(read.isErr() && read.error._tag).toBe("SurfaceUnavailable");
   });
 
-  it("uses the authorized configuration snapshot when composing a message target", async () => {
+  it("rejects a message target using one configuration snapshot", async () => {
     const { adapter, config } = control([
       message("1", { userId: "user-1", text: "Retain this context", ts: 10 }),
     ]);
@@ -194,24 +194,25 @@ describe("Discord thread control", () => {
       },
     });
 
-    const read = (
-      await port.read(CALLER, `discord:${CHANNEL_ID}:1`, { ...READ, maxCharsPerItem: 4000 })
-    ).unwrap();
+    const read = await port.read(CALLER, `discord:${CHANNEL_ID}:1`, READ);
 
-    expect(read.items.some((item) => item.text.includes("Retain this context"))).toBe(true);
+    expect(read.isErr() && read.error._tag).toBe("SurfaceInvalidInput");
     expect(configReads).toBe(1);
   });
 
-  it("preserves the original identity Panic while reading a composed message target", async () => {
+  it("rejects message-target reads before consulting Discord identity", async () => {
     const { port, adapter } = control([
       message("1", { userId: "user-1", text: "Context", ts: 10 }),
     ]);
-    const panic = new Panic({ message: "Discord composed identity invariant failed" });
+    let identityReads = 0;
     adapter.getSelf = async () => {
-      throw panic;
+      identityReads += 1;
+      throw new Error("Identity must not be consulted for a withheld transcript read");
     };
 
-    await expect(port.read(CALLER, `discord:${CHANNEL_ID}:1`, READ)).rejects.toBe(panic);
+    const read = await port.read(CALLER, `discord:${CHANNEL_ID}:1`, READ);
+    expect(read.isErr() && read.error._tag).toBe("SurfaceInvalidInput");
+    expect(identityReads).toBe(0);
   });
 
   it("preserves the original identity Panic", async () => {
@@ -237,20 +238,24 @@ describe("Discord thread control", () => {
     await expect(port.read(CALLER, CHANNEL_ID, READ)).rejects.toBe(panic);
   });
 
-  it("reads the rest of one truncated message from a text offset", async () => {
-    const { port } = control([message("1", { userId: "user-1", text: "0123456789", ts: 10 })]);
-    const head = await port.read(CALLER, "#ops", { ...READ, maxCharsPerItem: 4 });
-    expect(head.unwrap().items[0]).toMatchObject({ text: "0123", nextTextOffset: 4 });
+  it.each(["messages", "activity"] as const)(
+    "reads only posted message text from an item offset in %s view",
+    async (view) => {
+      const { port } = control([message("1", { userId: "user-1", text: "0123456789", ts: 10 })]);
+      const head = await port.read(CALLER, "#ops", { ...READ, view, maxCharsPerItem: 4 });
+      expect(head.unwrap().items[0]).toMatchObject({ text: "0123", nextTextOffset: 4 });
 
-    const rest = await port.read(CALLER, "#ops", {
-      ...READ,
-      maxCharsPerItem: 4,
-      item: { id: "1", textOffset: 8 },
-    });
-    expect(rest.unwrap().items).toEqual([
-      { id: "1", role: "user", kind: "text", text: "89", truncated: false, textOffset: 8 },
-    ]);
-  });
+      const rest = await port.read(CALLER, "#ops", {
+        ...READ,
+        view,
+        maxCharsPerItem: 4,
+        item: { id: "1", textOffset: 8 },
+      });
+      expect(rest.unwrap().items).toEqual([
+        { id: "1", role: "user", kind: "text", text: "89", truncated: false, textOffset: 8 },
+      ]);
+    },
+  );
 
   it("reads an allowed channel oldest first with authors and paging cursors", async () => {
     // Discord returns pages newest first.
@@ -574,9 +579,16 @@ describe("Discord thread control", () => {
     expect(sent).toEqual([]);
   });
 
-  it("reads a message target as the thread a reply to it would see", async () => {
+  it.each([
+    { view: "messages" },
+    { view: "activity" },
+    { view: "messages", item: { id: "3.child_0_0_0", textOffset: 0 } },
+    { view: "messages", item: { id: "3.child_0_1:c69f0e61db517f7b1e482b85", textOffset: 0 } },
+    { view: "activity", item: { id: "3.child_0_2:child_0_2", textOffset: 0 } },
+  ] as const)("withholds internal transcript message-target reads: %j", async (read) => {
+    let transcriptReads = 0;
     const snapshot = {
-      requestId: "discord:111:1",
+      requestId: `discord:${CHANNEL_ID}:1`,
       requestClient: "discord",
       sessionId: CHANNEL_ID,
       updatedTs: 20,
@@ -584,7 +596,14 @@ describe("Discord thread control", () => {
         {
           role: "assistant",
           content: [
-            { type: "tool-call", toolCallId: "c1", toolName: "bash", input: { cmd: "ls" } },
+            { type: "text", text: "Synthetic unposted assistant text" },
+            {
+              type: "tool-call",
+              toolCallId: "fixture-call",
+              toolName: "bash",
+              input: { cmd: "fixture" },
+            },
+            { type: "reasoning", text: "Synthetic internal reasoning" },
           ],
         },
         {
@@ -592,61 +611,54 @@ describe("Discord thread control", () => {
           content: [
             {
               type: "tool-result",
-              toolCallId: "c1",
+              toolCallId: "fixture-call",
               toolName: "bash",
-              output: { type: "text", value: "README.md" },
+              output: { type: "text", value: "Synthetic internal tool output" },
             },
           ],
         },
-        { role: "assistant", content: "Found the README." },
+        { role: "assistant", content: "Published reply" },
       ],
     };
     const transcriptStore = {
-      getTranscriptBySurfaceMessage: (ref: { messageId: string }) =>
-        Result.ok(ref.messageId === "2" || ref.messageId === "3" ? snapshot : null),
-    } as unknown as TranscriptStore;
-    const { port } = control(
-      [
-        message("1", { userId: "user-1", userName: "Stanley", text: "list files", ts: 10 }),
-        message("2", { userId: "bot", text: "Found the", ts: 20 }),
-        message("3", { userId: "bot", text: "README.", ts: 21 }),
-      ],
-      {
-        transcriptStore,
-        replyChains: { "3": ["1", "2", "3"] },
-        router: {
-          activeRequest: () => undefined,
-          relayAdmission: () => ({ kind: "starts", queued: false }),
-        },
+      getTranscriptBySurfaceMessage: () => {
+        transcriptReads += 1;
+        return Result.ok(snapshot);
       },
-    );
+    } as unknown as TranscriptStore;
+    const { port } = control([message("3", { userId: "bot", text: "Published reply", ts: 20 })], {
+      transcriptStore,
+    });
 
-    const messages = (
-      await port.read(CALLER, `discord:${CHANNEL_ID}:3`, {
+    const result = await port.read(NATIVE_CALLER, `discord:${CHANNEL_ID}:3`, {
+      ...READ,
+      ...read,
+      maxCharsPerItem: 4000,
+    });
+    expect(result.isErr() && result.error._tag).toBe("SurfaceInvalidInput");
+    expect(transcriptReads).toBe(0);
+
+    const channel = (
+      await port.read(NATIVE_CALLER, CHANNEL_ID, {
         ...READ,
-        limit: 10,
+        view: read.view,
         maxCharsPerItem: 4000,
       })
     ).unwrap();
-    const activity = (
-      await port.read(CALLER, `discord:${CHANNEL_ID}:3`, {
-        ...READ,
-        view: "activity",
-        limit: 10,
-        maxCharsPerItem: 4000,
-      })
-    ).unwrap();
-
-    expect(messages.threadId).toBe(`discord:${CHANNEL_ID}:3`);
-    expect(messages.items.map((item) => [item.role, item.text.split("\n").at(-1)])).toEqual([
-      ["user", "list files"],
-      ["assistant", "Found the README."],
+    expect(channel.items).toEqual([
+      { id: "3", role: "assistant", kind: "text", text: "Published reply", truncated: false },
     ]);
-    expect(messages.items[0]?.text).toContain('"user_name":"Stanley"');
-    expect(messages.items[0]?.id.startsWith("1.")).toBe(true);
-    expect(activity.items.map((item) => item.kind)).toEqual(["text", "activity", "text"]);
-    expect(activity.items[1]).toMatchObject({ activity: { kind: "tool", state: "complete" } });
-    expect(activity.items[1]?.text).toContain("README.md");
+    const postedItem = (
+      await port.read(NATIVE_CALLER, CHANNEL_ID, {
+        ...READ,
+        view: read.view,
+        item: { id: "3", textOffset: 10 },
+      })
+    ).unwrap();
+    expect(postedItem.items).toEqual([
+      { id: "3", role: "assistant", kind: "text", text: "reply", textOffset: 10, truncated: false },
+    ]);
+    expect(transcriptReads).toBe(0);
   });
 
   it("rejects queue mode, callers without a native source, and oversized relays", async () => {

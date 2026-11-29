@@ -211,6 +211,13 @@ describe("built-in surface runtime composition", () => {
     expect(read.unwrap().items).toEqual([
       { id: "1", role: "user", kind: "text", text: "Existing Discord read", truncated: false },
     ]);
+    const internalTarget = await port.read(caller, "discord:111:1", {
+      view: "activity",
+      limit: 10,
+      maxCharsPerItem: 1000,
+      item: { id: "1.child_0_0", textOffset: 0 },
+    });
+    expect(internalTarget.isErr() && internalTarget.error._tag).toBe("SurfaceInvalidInput");
     await composition.bus.close();
   });
 

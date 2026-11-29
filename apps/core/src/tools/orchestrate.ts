@@ -1383,7 +1383,6 @@ export function createOrchestrateTool(options: OrchestrateToolOptions) {
       "- read: progress and history. Use view activity to see tool calls and their output. Results never change the target. Pass a search result's client with its thread id. A truncated item has nextTextOffset; read the rest with itemId and textOffset.",
       "- send: deliver a message. A running target receives it as steering. A subagent that is not running gets a follow-up run in the same conversation, which reports back as a subagent_result like a deferred delegation. send returns once the message is accepted; it does not wait for a reply.",
       "- send with model, reasoning, or options: the subagent's next run uses them. The message waits for any current run instead of steering it.",
-      "- Discord (client discord): a channel id is the channel. discord:<channelId>:<messageId>, built from a channel read's threadId and an item id, is the Lilac thread that a reply to that message continues; read on it shows that thread as its agent sees it, and item ids start with the Discord message they came from.",
       "- interrupt: stop the target's current run.",
       "Workflow runs accept read and interrupt only. To start a new subagent, use subagent_delegate.",
       ...(options.canControl

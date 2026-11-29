@@ -771,7 +771,9 @@ The Discord surface store creates `discord_relay_messages`, `discord_relay_refs`
 cross-surface relay control unbound and does not derive Native read authority from these records.
 Existing relay metadata stays readable in stored surface projections. The tables are not used by
 older builds; rolling back does not need a table deletion. Ordinary Discord reads and the existing
-Native Discord webhook mirror retain their authorization and routing paths.
+Native Discord webhook mirror retain their authorization and routing paths. Discord thread-control
+reads remain limited to posted messages; the new message-target internal transcript reader is withheld
+for every config version. Use a channel id, mention or alias and posted-message item ids.
 
 ### Background jobs
 
