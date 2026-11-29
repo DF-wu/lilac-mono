@@ -1414,7 +1414,13 @@ describe("orchestrate tool", () => {
       threadId: "111",
     });
     expect(calls).toEqual([
-      { caller: { userId: "d-owner", sourceThreadId: PARENT_SESSION }, threadId: "111" },
+      {
+        caller: {
+          userId: "d-owner",
+          sourceThreadId: PARENT_SESSION,
+        },
+        threadId: "111",
+      },
     ]);
 
     const unlinked = build({
@@ -1428,6 +1434,97 @@ describe("orchestrate tool", () => {
       call(linked, { action: "read", id: "wfrun:anything", client: "discord" }),
     ).rejects.toThrow(/client applies/u);
   });
+  it.each([
+    { action: "send", mode: "auto" },
+    { action: "send", mode: "steer" },
+    { action: "send", mode: "queue" },
+    { action: "interrupt" },
+  ] as const)("withholds linked cross-surface control: %j", async (input) => {
+    const destinationCalls: string[] = [];
+    const discordPort: SurfaceThreadControlPort = {
+      read: async (_caller, threadId) =>
+        Result.ok({ threadId, title: "#dev", activeRunId: null, items: [], hasMore: false }),
+      send: async () => {
+        destinationCalls.push("send");
+        return Result.ok({ disposition: "started", messageId: "m1" });
+      },
+      interrupt: async () => {
+        destinationCalls.push("interrupt");
+        return Result.ok({ status: "idle" });
+      },
+    };
+    const linked = build({
+      threadControl: { resolve: (platform) => (platform === "discord" ? discordPort : null) },
+      directory: { native: { linkedDiscordIds: async () => ["d-owner"] } as never },
+    });
+
+    await expect(
+      call(linked, { ...input, id: "111", client: "discord", message: "Synthetic control" }),
+    ).rejects.toThrow(/client applies/u);
+    expect(destinationCalls).toEqual([]);
+  });
+
+  it.each([false, true])(
+    "does not derive Native read authority from historical relay records (verified: %s)",
+    async (verified) => {
+      const reads: unknown[] = [];
+      let relayLookups = 0;
+      const nativePort: SurfaceThreadControlPort = {
+        read: async (caller, threadId) => {
+          reads.push({ caller, threadId });
+          return Result.ok({
+            threadId,
+            title: "Web",
+            activeRunId: null,
+            items: [],
+            hasMore: false,
+          });
+        },
+        send: async () => Result.ok({ disposition: "posted", messageId: "m" }),
+        interrupt: async () => Result.ok({ status: "idle" }),
+      };
+      const discordPort: SurfaceThreadControlPort = {
+        read: async (_caller, threadId) =>
+          Result.ok({ threadId, title: "#dev", activeRunId: null, items: [], hasMore: false }),
+        send: async () => Result.ok({ disposition: "posted", messageId: "m" }),
+        interrupt: async () => Result.ok({ status: "idle" }),
+        relaySources: (channelId) => {
+          relayLookups += 1;
+          return channelId === "111"
+            ? [{ platform: "native", threadId: "web-thread", userId: "owner" }]
+            : [];
+        },
+      };
+      const threadControl = {
+        resolve: (platform: string) => {
+          if (platform === "native") return nativePort;
+          return platform === "discord" ? discordPort : null;
+        },
+      };
+      const discordRun = build({
+        threadControl,
+        requestContext: primaryContext({
+          requestId: "discord:111:5",
+          sessionId: "111",
+          requestClient: "discord",
+          serverOwnedRequest: verified ? true : undefined,
+          requestInitiator: verified
+            ? { platform: "discord", userId: "different-user" }
+            : undefined,
+          requestInitiatorSessionId: undefined,
+        }),
+      });
+
+      for (const id of ["native:web-thread", "web-thread", "other-thread"]) {
+        await expect(call(discordRun, { action: "read", id, client: "native" })).rejects.toThrow(
+          /Thread control is unavailable|cannot reach native/u,
+        );
+      }
+      expect(reads).toEqual([]);
+      expect(relayLookups).toBe(0);
+    },
+  );
+
   it("lists subagents that a scripted workflow's agent step delegated from this conversation", async () => {
     const workflow = seedRun({ id: "flow", createdAt: 1_000 });
     const stepChild = seedRun({

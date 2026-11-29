@@ -1576,7 +1576,7 @@ export async function executeBash(
           executionError: {
             type: "aborted",
             code: "execution_cancelled",
-            signal: child.signalCode ?? DEFAULT_KILL_SIGNAL,
+            signal: String(child.signalCode ?? DEFAULT_KILL_SIGNAL),
           },
         },
         bashLimitOptions,
@@ -1607,7 +1607,7 @@ export async function executeBash(
               termination.timeoutKind === "no_output" ? "no_output_timeout" : "wall_clock_timeout",
             timeoutMs: termination.timeoutMs,
             timeoutKind: termination.timeoutKind,
-            signal: child.signalCode ?? DEFAULT_KILL_SIGNAL,
+            signal: String(child.signalCode ?? DEFAULT_KILL_SIGNAL),
           },
         },
         bashLimitOptions,

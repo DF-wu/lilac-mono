@@ -77,6 +77,7 @@ import {
   resolveCompactionCheckpointMeta,
   resolveCorePrimaryTranscriptProviderState,
   resolveCoreStableNamedContinuation,
+  resolveModelViewMediaTarget,
   resolveStoredResourceProviderTarget,
   projectTranscriptMessagesForPersistence,
   toIdleRetryDecision,
@@ -593,6 +594,31 @@ describe("subagent model selection", () => {
       supportsImage: true,
       supportsPdf: false,
     });
+  });
+
+  it("keeps media for models without catalog capabilities, except Codex PDFs", () => {
+    expect(
+      resolveModelViewMediaTarget({ provider: "openai-compatible", capability: null }),
+    ).toEqual({
+      family: "ai-sdk",
+      supportsImage: true,
+      supportsPdf: true,
+      supportsAudio: true,
+      supportsVideo: true,
+    });
+    expect(resolveModelViewMediaTarget({ provider: "codex", capability: null })).toMatchObject({
+      supportsImage: true,
+      supportsPdf: false,
+    });
+    const textOnly = {
+      provider: "test",
+      model: "text",
+      limit: { context: 100_000, output: 4_000 },
+      modalities: { input: ["text" as const] },
+    };
+    expect(resolveModelViewMediaTarget({ provider: "openai", capability: textOnly })).toMatchObject(
+      { supportsImage: false, supportsPdf: false },
+    );
   });
 
   it("runtime-validates primary lineage, rejects stale proof, and omits it outside Discord", () => {
@@ -2102,6 +2128,130 @@ describe("startBusAgentRunner production path", () => {
       await bus.close();
     }
   });
+
+  it.each([true, false])(
+    "keeps canonical media durable when PDF support is known: %s",
+    async (knownCapability) => {
+      const config = parseCoreConfigV2ToUniversal({
+        configVersion: 2,
+        models: {
+          main: { model: "openai/media-view-fixture" },
+          ...(knownCapability
+            ? {
+                capability: {
+                  overrides: {
+                    "openai/media-view-fixture": {
+                      inherit: "openai/gpt-4o",
+                      attachment: true,
+                      modalities: { input: ["text", "image"] },
+                    },
+                  },
+                },
+              }
+            : {}),
+        },
+      });
+      const store = new SqliteTranscriptStore(":memory:");
+      const bus = createLilacBus(createInMemoryRawBus());
+      const pluginManager = corePrimaryTestPluginManager(() => undefined);
+      const prompts: string[] = [];
+      const imageData = "iVBORw0KGgo=";
+      const pdfData = "JVBERi0=";
+      let activeAgent: AiSdkPiAgent | undefined;
+      const runner = await startBusAgentRunner({
+        bus,
+        config,
+        pluginManager,
+        transcriptStore: store,
+        subscriptionId: "durable-media-view",
+        nativeExecution: {
+          validate: () => Result.ok({ safetyMode: "trusted" }),
+          settled: async () => Result.ok(undefined),
+        },
+        reportFatalPanic: () => undefined,
+        issueControlCapability: () => ({ capability: "test", principal: null }),
+        createAgent: (options) => {
+          activeAgent = new AiSdkPiAgent({
+            ...options,
+            messages: [
+              {
+                role: "user",
+                content: [
+                  { type: "image", image: imageData, mediaType: "image/png" },
+                  {
+                    type: "file",
+                    data: pdfData,
+                    mediaType: "application/pdf",
+                    filename: "fixture.pdf",
+                  },
+                ],
+              },
+              ...(options.messages ?? []),
+            ],
+            model: new MockLanguageModelV4({
+              doStream: async (call) => {
+                prompts.push(JSON.stringify(call.prompt));
+                return level1TextStep("Media view checked");
+              },
+            }),
+          });
+          return activeAgent;
+        },
+      });
+      const requestId = "native:durable-media-view:1";
+      const requestDeliveryId = crypto.randomUUID();
+      const lifecycle = await observeRequestLifecycle(bus, requestId);
+      try {
+        await publishRunnerRequest({
+          bus,
+          requestId,
+          requestDeliveryId,
+          sessionId: "native:durable-media-view",
+          requestClient: "native",
+          text: "Review the attachments",
+          raw: {
+            native: {
+              requestId,
+              requestDeliveryId,
+              threadId: "durable-media-view",
+              authorUserId: "owner",
+              starterUserId: "owner",
+              turnId: "turn",
+              inputId: "input",
+              historyGeneration: 0,
+            },
+            authenticatedActor: { platform: "native", userId: "owner" },
+            authenticatedOrigin: {
+              platform: "native",
+              userId: "owner",
+              messageRef: {
+                platform: "native",
+                channelId: "durable-media-view",
+                messageId: "input",
+              },
+            },
+          },
+        });
+        await expect(lifecycle.terminal).resolves.toBe("resolved");
+        await runner.waitForIdle();
+        expect(prompts).toHaveLength(1);
+        expect(prompts[0]).toContain(imageData);
+        expect(prompts[0]?.includes(pdfData)).toBe(!knownCapability);
+        expect(prompts[0]?.includes("unsupported_provider")).toBe(knownCapability);
+        expect(JSON.stringify(activeAgent?.state.messages)).toContain(pdfData);
+        const saved = getRequestTranscript(store, { requestId });
+        expect(saved).not.toBeNull();
+        expect(JSON.stringify(saved?.messages)).not.toContain("attachment_omitted");
+        expect(JSON.stringify(saved?.messages)).toContain("fixture.pdf");
+      } finally {
+        await lifecycle.stop();
+        await runner.stop();
+        await pluginManager.destroy();
+        await bus.close();
+        store.close();
+      }
+    },
+  );
 
   it.each([
     {
