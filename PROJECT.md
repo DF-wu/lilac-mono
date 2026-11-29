@@ -1,8 +1,8 @@
-# Lilac Architecture And Ownership Guide
+# Catalina Mono Architecture and Ownership Guide
 
-This is the durable map of the current Lilac monorepo: product boundaries, terminology, ownership, trust boundaries, persistence categories, and the best places to make changes. It intentionally omits route inventories, configuration field catalogs, startup call order, and implementation-plan history.
+This is the durable map of the Catalina Mono repository: product boundaries, terminology, ownership, trust boundaries, persistence categories, and the best places to make changes. It intentionally omits route inventories, configuration field catalogs, startup call order, and implementation-plan history.
 
-The DF-wu fork extends Core with a Telegram surface, an OpenAI-compatible provider for `generate.image` scripts, and an OpenAI `web.search` provider while preserving these upstream ownership boundaries.
+Catalina Mono extends Core with a Telegram surface, an OpenAI-compatible provider for `generate.image` scripts, and an OpenAI `web.search` provider while preserving these upstream ownership boundaries.
 
 ## Documentation Authority
 

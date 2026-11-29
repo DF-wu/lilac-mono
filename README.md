@@ -1,21 +1,17 @@
-<p align="center">
-  <img src="assets/logo.svg" alt="Lilac" width="160">
-</p>
-
-# Lilac Mono
+# Catalina Mono
 
 <p align="center">
   <strong>Event-driven AI Agent Runtime for Web, Discord, Telegram, GitHub, and the local terminal</strong>
 </p>
 
-Lilac is an AI assistant you host yourself and use from the web, a terminal, or Discord. It can work with files, run
+Catalina Mono is an AI assistant you host yourself and use from the web, a terminal, or Discord. It can work with files, run
 commands, and use web tools. You choose its models and the channels where it can respond. Optional
 integrations add computer use and GitHub access.
 
 <p align="center">
   <a href="https://github.com/DF-wu/lilac-mono/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/DF-wu/lilac-mono/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/stanley2058/lilac-mono"><img alt="Upstream" src="https://img.shields.io/badge/upstream-stanley2058%2Flilac--mono-6f42c1"></a>
-  <a href="./package.json"><img alt="Bun 1.4.4" src="https://img.shields.io/badge/Bun-1.4.4-14151a?logo=bun&logoColor=white"></a>
+  <a href="./package.json"><img alt="Bun 1.4.5" src="https://img.shields.io/badge/Bun-1.4.5-14151a?logo=bun&logoColor=white"></a>
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-2ea44f"></a>
 </p>
 
@@ -30,17 +26,16 @@ integrations add computer use and GitHub access.
   <a href="./docs/README.md">Full documentation</a> ·
   <a href="./PROJECT.md">Architecture details</a>
 </p>
-Lilac Core is the Redis-backed, event-driven runtime for Discord, Telegram, and optional GitHub ingress.
+Core is the Redis-backed, event-driven runtime for Discord, Telegram, and optional GitHub ingress.
 It owns surface routing, agent execution, output relays, durable workflows, and the internal HTTP tool
 server.
 
 Architecture and ownership are documented in [`PROJECT.md`](./PROJECT.md). Repository rules for coding agents are in [`AGENTS.md`](./AGENTS.md).
 
 > [!IMPORTANT]
-> This is a downstream fork that continuously tracks [`stanley2058/lilac-mono`](https://github.com/stanley2058/lilac-mono) through Git history and the `upstream` remote. It is not an official upstream release. This project regularly merges upstream updates while maintaining independent Telegram, OpenAI-compatible image generation, OpenAI `web.search`, and deployment automation features.
+> Catalina Mono is DF-wu’s independently maintained fork of [Lilac Mono](https://github.com/stanley2058/lilac-mono). It follows upstream through Git history and the `upstream` remote while maintaining its own Telegram, OpenAI-compatible image generation, OpenAI `web.search`, and deployment automation features.
 
-Lilac brings platform messaging, routing, model execution, tools, Skills, and recoverable workflows
-into one runtime.
+See the [project naming and repository rename guide](./docs/catalina-mono.md) for the GitHub identity and deployment compatibility.
 
 ## Fork Differences
 
@@ -88,7 +83,7 @@ The durable workflow engine uses the same request bus and stores trigger, wait, 
 flowchart LR
     Upstream[stanley2058/lilac-mono main] -->|scheduled check every 6 hours| Sync[Sync Upstream workflow]
     Sync -->|clean candidate| CI[CI]
-    CI -->|pass and unchanged main| Fork[DF-wu/lilac-mono main]
+    CI -->|pass and unchanged main| Fork[Catalina Mono main]
     Features[Fork features and fixes] --> Fork
     Fork --> Images[GHCR image workflow]
 ```
@@ -100,7 +95,7 @@ Git conflicts open fork review PRs for human resolution. See the
 
 ### Core: Docker Compose
 
-Requirements: Docker Compose 2.30 or newer, Bun 1.4.4, and at least one model provider credential matching the `models.main` configuration. A valid `DISCORD_TOKEN` is required only when Discord is enabled. All surface allowlists remain fail-closed.
+Requirements: Docker Compose 2.30 or newer, Bun 1.4.5, and at least one model provider credential matching the `models.main` configuration. A valid `DISCORD_TOKEN` is required only when Discord is enabled. All surface allowlists remain fail-closed.
 
 ```bash
 git clone https://github.com/DF-wu/lilac-mono.git
@@ -322,7 +317,7 @@ See [`AGENTS.md`](./AGENTS.md) for each workspace's build, test, and typecheck c
 
 `.github/workflows/sync-upstream.yml` checks upstream `main` every 6 hours. A clean merge is committed on a candidate branch, verified by full CI, then fast-forwarded into `main` before image publication. Only Git conflicts open a PR requesting `Catalina-df` review; Claude Action supplies read-only analysis and never repairs code. See [workflow and prompt configuration](./docs/upstream-sync.md).
 
-- Report new fork features, deployment workflows, Telegram issues, OpenAI `web.search` issues, or OpenAI-compatible image provider issues in [`DF-wu/lilac-mono`](https://github.com/DF-wu/lilac-mono/issues).
+- Report new fork features, deployment workflows, Telegram issues, OpenAI `web.search` issues, or OpenAI-compatible image provider issues in [Catalina Mono’s issue tracker](https://github.com/DF-wu/lilac-mono/issues).
 - For an issue reproducible without fork modifications, first confirm the upstream state, then report it to [`stanley2058/lilac-mono`](https://github.com/stanley2058/lilac-mono/issues).
 - Features historically contributed by this fork and accepted upstream are no longer listed as current differences. See [`docs/fork-differences.md`](./docs/fork-differences.md#accepted-upstream-contributions) for the list.
 - Fork behavior lives in fork-owned modules; upstream files are touched only at thin seams. `bun run fork:footprint` checks every modified upstream file against [`scripts/fork/upstream-footprint.txt`](./scripts/fork/upstream-footprint.txt), and [`docs/fork-differences.md`](./docs/fork-differences.md#fork-code-layout) maps each feature to its modules and seams.
@@ -347,7 +342,7 @@ See [`AGENTS.md`](./AGENTS.md) for each workspace's build, test, and typecheck c
 
 This repository is released under the [MIT License](./LICENSE), retaining the original upstream authors' copyright and license text.
 
-Thanks to [`stanley2058/lilac-mono`](https://github.com/stanley2058/lilac-mono) for the original design and continued development. This fork has no affiliation with or official endorsement from the upstream maintainers.
+Thanks to [Lilac Mono’s maintainers](https://github.com/stanley2058/lilac-mono) for the original design and continued development. Catalina Mono is maintained independently.
 
 Vendored/reference material in `ref/` is subject to its original license terms.
 
@@ -357,6 +352,6 @@ Vendored/reference material in `ref/` is subject to its original license terms.
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date&amp;theme=dark" />
     <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date" />
-    <img alt="GitHub stars over time for DF-wu/lilac-mono" src="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date" />
+    <img alt="GitHub stars over time for Catalina Mono" src="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date" />
   </picture>
 </a>

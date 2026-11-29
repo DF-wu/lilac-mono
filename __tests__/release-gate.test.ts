@@ -22,41 +22,47 @@ test("release artifacts require reusable CI at their exact SHA after a token-aut
   expect(workflow.jobs.publish?.needs).toContain("cli");
 });
 
-test("inherited release keeps the fork Catalina latest tag owned by variant publication", async () => {
-  const workflow = Bun.YAML.parse(await Bun.file(".github/workflows/release.yaml").text()) as {
-    jobs: { publish: { steps: { name: string; run?: string }[] } };
-  };
-  const publish = workflow.jobs.publish.steps.find(
-    (step) => step.name === "Update convenience image tags",
-  )!;
-  const root = await mkdtemp(path.join(tmpdir(), "release-tags-"));
-  try {
-    const calls = path.join(root, "calls");
-    await writeFile(
-      path.join(root, "docker"),
-      '#!/bin/sh\nprintf "%s\\n" "$*" >> "$DOCKER_CALLS"\n',
-      { mode: 0o755 },
-    );
-    const child = Bun.spawn(["bash", "-eu", "-c", publish.run!], {
-      env: {
-        ...process.env,
-        PATH: `${root}:${process.env.PATH}`,
-        GITHUB_REPOSITORY: "DF-wu/lilac-mono",
-        CORE: "ghcr.io/df-wu/lilac-mono@sha256:core",
-        GATEWAY: "gateway@sha256:gateway",
-        RUNNER: "runner@sha256:runner",
-        DOCKER_CALLS: calls,
-      },
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
-    expect(await child.exited).toBe(0);
-    const published = await Bun.file(calls).text();
-    expect(published).not.toContain("ghcr.io/df-wu/lilac-mono:latest");
-    expect(published).toContain("--tag gateway:latest gateway@sha256:gateway");
-    expect(published).toContain("--tag runner:latest runner@sha256:runner");
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
+test.each([1156960791, 1])(
+  "release preserves Core latest ownership for repository ID %i",
+  async (repositoryId) => {
+    const workflow = Bun.YAML.parse(await Bun.file(".github/workflows/release.yaml").text()) as {
+      jobs: { publish: { steps: { name: string; run?: string }[] } };
+    };
+    const publish = workflow.jobs.publish.steps.find(
+      (step) => step.name === "Update convenience image tags",
+    )!;
+    const root = await mkdtemp(path.join(tmpdir(), "release-tags-"));
+    try {
+      const calls = path.join(root, "calls");
+      await writeFile(
+        path.join(root, "docker"),
+        '#!/bin/sh\nprintf "%s\\n" "$*" >> "$DOCKER_CALLS"\n',
+        { mode: 0o755 },
+      );
+      const child = Bun.spawn(["bash", "-eu", "-c", publish.run!], {
+        env: {
+          ...process.env,
+          PATH: `${root}:${process.env.PATH}`,
+          GITHUB_REPOSITORY: "DF-wu/catalina-mono",
+          GITHUB_REPOSITORY_ID: String(repositoryId),
+          CORE: "ghcr.io/df-wu/lilac-mono@sha256:core",
+          GATEWAY: "gateway@sha256:gateway",
+          RUNNER: "runner@sha256:runner",
+          DOCKER_CALLS: calls,
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+      expect(await child.exited).toBe(0);
+      const published = await Bun.file(calls).text();
+      expect(published.includes("ghcr.io/df-wu/lilac-mono:latest")).toBe(
+        repositoryId !== 1156960791,
+      );
+      expect(published).toContain("--tag gateway:latest gateway@sha256:gateway");
+      expect(published).toContain("--tag runner:latest runner@sha256:runner");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);

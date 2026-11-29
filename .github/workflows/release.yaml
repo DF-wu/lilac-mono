@@ -317,8 +317,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.release-info.outputs.version }}
+          RELEASE_NAME: ${{ github.repository_id == '1156960791' && 'Catalina Mono' || 'Lilac' }}
         run: |
-          gh release create "$VERSION" --draft --target "$GITHUB_SHA" --title "Lilac $VERSION" --notes-file release/notes.md release/lilac-* release/SHA256SUMS release/install.sh
+          gh release create "$VERSION" --draft --target "$GITHUB_SHA" --title "$RELEASE_NAME $VERSION" --notes-file release/notes.md release/lilac-* release/SHA256SUMS release/install.sh
           gh release edit "$VERSION" --draft=false --latest
 
       - name: Set up Buildx
@@ -338,8 +339,8 @@ jobs:
           RUNNER: ${{ needs.image-manifests.outputs.runner }}
         run: |
           for image in "$CORE" "$GATEWAY" "$RUNNER"; do
-            # The fork's Catalina publication owns its Core latest tag.
-            if [ "$GITHUB_REPOSITORY" = "DF-wu/lilac-mono" ] && [ "$image" = "$CORE" ]; then
+            # Catalina Mono's variant workflow owns its Core latest tag.
+            if [ "$GITHUB_REPOSITORY_ID" = "1156960791" ] && [ "$image" = "$CORE" ]; then
               continue
             fi
             docker buildx imagetools create --tag "${image%@*}:latest" "$image"

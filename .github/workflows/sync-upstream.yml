@@ -20,7 +20,8 @@ env:
 
 jobs:
   prepare:
-    if: github.repository == 'DF-wu/lilac-mono'
+    # Catalina Mono's repository ID survives a slug change.
+    if: github.repository_id == '1156960791'
     runs-on: ubuntu-latest
     # 需涵蓋 45 分鐘衝突分析與其前後步驟。
     timeout-minutes: 60

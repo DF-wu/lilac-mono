@@ -1,6 +1,6 @@
 # Development
 
-This guide covers running and changing Lilac from a source checkout. For installation with published
+This guide covers running and changing Catalina Mono from a source checkout. For installation with published
 images, use the [installation guide](docs/installation.md).
 
 Read [PROJECT.md](PROJECT.md) for architecture and workspace ownership, and [AGENTS.md](AGENTS.md) for

@@ -1,4 +1,4 @@
-# Lilac Mono
+# Catalina Mono
 
 <p align="center">
   <strong>面向 Web、Discord、Telegram、GitHub 與本機終端的事件驅動 AI Agent Runtime</strong>
@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/DF-wu/lilac-mono/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/DF-wu/lilac-mono/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/stanley2058/lilac-mono"><img alt="Upstream" src="https://img.shields.io/badge/upstream-stanley2058%2Flilac--mono-6f42c1"></a>
-  <a href="./package.json"><img alt="Bun 1.4.4" src="https://img.shields.io/badge/Bun-1.4.4-14151a?logo=bun&logoColor=white"></a>
+  <a href="./package.json"><img alt="Bun 1.4.5" src="https://img.shields.io/badge/Bun-1.4.5-14151a?logo=bun&logoColor=white"></a>
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-2ea44f"></a>
 </p>
 
@@ -24,9 +24,9 @@
 </p>
 
 > [!IMPORTANT]
-> 這是以 Git history 與 `upstream` remote 持續追蹤 [`stanley2058/lilac-mono`](https://github.com/stanley2058/lilac-mono) 的 downstream fork，不是上游官方發行版。本專案定期合併上游更新，同時維護 Telegram、相容式圖像生成、OpenAI `web.search` 與部署自動化等獨立功能。
+> Catalina Mono 是 DF-wu 獨立維護的 [Lilac Mono](https://github.com/stanley2058/lilac-mono) fork。專案透過 Git 歷史與 `upstream` remote 持續整合上游更新，也維護 Telegram、相容式圖像生成、OpenAI `web.search` 與部署自動化等功能。
 
-Lilac 把平台訊息、路由、模型執行、工具、Skills 與可恢復工作流程放在同一套 Core runtime 中。
+GitHub 位置、改名盤點和既有部署的相容性見 [Catalina Mono 改名紀錄](./docs/catalina-mono.md)。
 
 ## 本 Fork 的主要差異
 
@@ -74,7 +74,7 @@ Durable workflow engine 使用相同 request bus，並以 SQLite journal 保存 
 flowchart LR
     Upstream[stanley2058/lilac-mono main] -->|scheduled check every 6 hours| Sync[Sync Upstream workflow]
     Sync -->|clean candidate| CI[CI]
-    CI -->|pass and unchanged main| Fork[DF-wu/lilac-mono main]
+    CI -->|pass and unchanged main| Fork[Catalina Mono main]
     Features[Fork features and fixes] --> Fork
     Fork --> Images[GHCR image workflow]
 ```
@@ -86,7 +86,7 @@ Git conflict 仍由 fork review PR 交由人工解決。這次對齊 upstream �
 
 ### Core：Docker Compose
 
-需求：Docker Compose 2.30 以上、Bun 1.4.4，以及至少一組符合 `models.main` 設定的 model provider credential。只有啟用 Discord 時才需要有效的 `DISCORD_TOKEN`；各 surface 的 allowlist 依然採 fail-closed 設計。
+需求：Docker Compose 2.30 以上、Bun 1.4.5，以及至少一組符合 `models.main` 設定的 model provider credential。只有啟用 Discord 時才需要有效的 `DISCORD_TOKEN`；各 surface 的 allowlist 依然採 fail-closed 設計。
 
 ```bash
 git clone https://github.com/DF-wu/lilac-mono.git
@@ -308,7 +308,7 @@ bun run fmt:check
 
 `.github/workflows/sync-upstream.yml` 每 6 小時檢查 upstream `main`。乾淨合併先在候選分支建立 commit，通過完整 CI 後才快轉更新 `main` 並發布映像。只有 Git 衝突會開 PR 並要求 `Catalina-df` review；Claude Action 提供唯讀分析，不自動修復程式或解衝突。詳見 [workflow 與 prompt 設定](./docs/upstream-sync.md)。
 
-- 本 fork 新功能、部署 workflow、Telegram、OpenAI `web.search` 或相容式圖像生成問題：請在 [`DF-wu/lilac-mono`](https://github.com/DF-wu/lilac-mono/issues) 回報。
+- 本 fork 新功能、部署 workflow、Telegram、OpenAI `web.search` 或相容式圖像生成問題：請在 [Catalina Mono 的 issue tracker](https://github.com/DF-wu/lilac-mono/issues) 回報。
 - 可在未修改 upstream 重現的問題：先確認 upstream 狀態，再向 [`stanley2058/lilac-mono`](https://github.com/stanley2058/lilac-mono/issues) 回報。
 - 歷史上由本 fork 回饋並已被 upstream 接收的功能，不再列為當前差異。清單見 [`docs/fork-differences.zh-TW.md`](./docs/fork-differences.zh-TW.md#已被上游接收的貢獻)。
 - Fork 的行為放在 fork 自有模組；upstream 檔案只保留很薄的接縫。`bun run fork:footprint` 會把每個被修改的 upstream 檔案對照 [`scripts/fork/upstream-footprint.txt`](./scripts/fork/upstream-footprint.txt)，[`docs/fork-differences.zh-TW.md`](./docs/fork-differences.zh-TW.md#fork-程式碼配置) 則列出每項功能對應的模組與接縫。
@@ -321,7 +321,7 @@ bun run fmt:check
 
 本 repository 依 [MIT License](./LICENSE) 發布，保留上游原作者的 copyright 與授權文字。
 
-感謝 [`stanley2058/lilac-mono`](https://github.com/stanley2058/lilac-mono) 的原始設計與持續開發。本 fork 與上游維護者沒有從屬或官方背書關係。
+感謝 [Lilac Mono 上游維護者](https://github.com/stanley2058/lilac-mono) 的原始設計與持續開發。Catalina Mono 由 DF-wu 獨立維護。
 
 `ref/` 內的 vendored/reference material 各自適用其原始授權條款。
 
@@ -331,6 +331,6 @@ bun run fmt:check
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date&amp;theme=dark" />
     <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date" />
-    <img alt="DF-wu/lilac-mono 的 GitHub 星數隨時間變化圖" src="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date" />
+    <img alt="Catalina Mono 的 GitHub 星數隨時間變化圖" src="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date" />
   </picture>
 </a>

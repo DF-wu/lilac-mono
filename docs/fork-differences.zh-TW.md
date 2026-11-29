@@ -2,7 +2,7 @@
 
 語言：[`English（主要／規範版本）`](./fork-differences.md) · [`繁體中文（翻譯）`](./fork-differences.zh-TW.md)
 
-本文件描述 [`DF-wu/lilac-mono`](https://github.com/DF-wu/lilac-mono) 相對於 [`stanley2058/lilac-mono`](https://github.com/stanley2058/lilac-mono) 的現行差異。
+本文件描述 [Catalina Mono](https://github.com/DF-wu/lilac-mono) 相對於上游 [Lilac Mono](https://github.com/stanley2058/lilac-mono) 的現行差異。
 
 本次同步整合上游 [`2857d307`](https://github.com/stanley2058/lilac-mono/commit/2857d3076fee6561e86e94b97d78173715f0af61)，並保留 fork main `4ea32098` 的擴充整併及 MP4 聽寫更新。具名 OpenAI-compatible 伺服器與 worker 記憶體 watchdog 沿用上游；fork 的工具圖片轉換同時涵蓋舊版及具名聊天端點，Responses 搜尋也共用具名端點選擇。此次刻意不納入自動移除附件的廣泛重試：無法明確辨識附件的供應商錯誤，不應移除其他證據或改寫 canonical history。
 

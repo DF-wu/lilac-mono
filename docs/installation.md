@@ -29,7 +29,7 @@ The script resolves one published release, downloads the binary for your machine
 SHA-256 checksum. Interactive input comes from the terminal, so the piped shell script does not consume
 your prompt responses.
 
-This command selects the upstream release. To install this fork, choose a tag from the
+This command selects the upstream Lilac Mono release. To install Catalina Mono, choose a tag from the
 [fork releases](https://github.com/DF-wu/lilac-mono/releases), replace `<release-tag>`, and run:
 
 ```sh

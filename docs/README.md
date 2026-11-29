@@ -1,4 +1,4 @@
-# Lilac Documentation
+# Catalina Mono Documentation
 
 This index covers operational and design documentation beyond the root README. [`../README.md`](../README.md) is the repository's primary, canonical entry point. Read it first, then use the sections below to find detailed documentation.
 
@@ -9,6 +9,7 @@ Language: [`English (primary / canonical)`](../README.md) · [`Traditional Chine
 | Document | Contents |
 | --- | --- |
 | [`fork-differences.md`](./fork-differences.md) | Current differences from upstream, limitations, sync policy, and upstreamed contributions |
+| [`catalina-mono.md`](./catalina-mono.md) | Project identity, rename inventory, compatibility, and GitHub cutover |
 | [`upstream-sync.md`](./upstream-sync.md) | Upstream sync workflow, conflict review, and image publication |
 | [`fork-review-2026-10-22.md`](./fork-review-2026-10-22.md) | Fork maintenance review against upstream `4f7eedb8`: retained extensions, retired patches, fixes, and verification limits |
 | [`../PROJECT.md`](../PROJECT.md) | Durable Core architecture, terminology, workspace ownership, trust boundaries, and persistence guide |
