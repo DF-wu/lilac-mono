@@ -3,7 +3,6 @@ import type { ModelMessage } from "ai";
 import type { StoredMessageV1 } from "@stanley2058/lilac-event-bus";
 
 import type { TranscriptSnapshot } from "../../../transcript/transcript-store";
-import type { RoutedSurfacePlatform } from "../../types";
 import { discordRelayMetadata, type DiscordRelayRaw } from "../../discord/discord-relay";
 import { formatSurfaceMetadataLine, stripSurfaceMetadataLines } from "../surface-metadata";
 
@@ -135,8 +134,7 @@ function formatMessageTime(messageTs: number | undefined): string | undefined {
   return new Date(messageTs).toISOString();
 }
 
-export function formatSurfaceAttributionHeader(params: {
-  platform: RoutedSurfacePlatform;
+export function formatDiscordAttributionHeader(params: {
   authorId: string;
   authorName: string;
   userAlias?: string;
@@ -150,7 +148,7 @@ export function formatSurfaceAttributionHeader(params: {
   const messageTime = formatMessageTime(params.messageTs);
 
   return formatSurfaceMetadataLine({
-    platform: params.platform,
+    platform: "discord",
     ...(params.relay
       ? discordRelayMetadata(params.relay)
       : {
@@ -162,10 +160,4 @@ export function formatSurfaceAttributionHeader(params: {
     ...(messageTime ? { message_time: messageTime } : {}),
     ...(reactions ? { reactions } : {}),
   });
-}
-
-export function formatDiscordAttributionHeader(
-  params: Omit<Parameters<typeof formatSurfaceAttributionHeader>[0], "platform">,
-): string {
-  return formatSurfaceAttributionHeader({ platform: "discord", ...params });
 }

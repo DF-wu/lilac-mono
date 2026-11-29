@@ -3,7 +3,12 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { createLilacBus, lilacEventTypes, type Message } from "@stanley2058/lilac-event-bus";
+import {
+  createLilacBus,
+  lilacEventTypes,
+  parseCmdRequestMessageData,
+  type Message,
+} from "@stanley2058/lilac-event-bus";
 import { Result, type Result as ResultType } from "better-result";
 import { parseCoreConfigV2ToUniversal } from "@stanley2058/lilac-utils/core-config/v2";
 import type { CoreConfig } from "@stanley2058/lilac-utils";
@@ -11,6 +16,7 @@ import type { Message as TelegramMessage, Update } from "grammy/types";
 
 import { CustomCommandManager } from "../../../src/custom-commands/manager";
 import { bridgeAdapterToBus } from "../../../src/surface/bridge/publish-to-bus";
+import { parseSurfaceMetadataLine } from "../../../src/surface/bridge/surface-metadata";
 import { TelegramAdapter } from "../../../src/surface/telegram/telegram-adapter";
 import { startTelegramRequestRouter } from "../../../src/surface/telegram/telegram-request-router";
 import { createInMemoryDeliveryBus } from "../../helpers/in-memory-delivery-bus";
@@ -247,16 +253,26 @@ describe("a telegram message reaches the router as a telegram message", () => {
     },
   );
 
-  it("attributes the request to telegram, not discord", async () => {
+  it("preserves Telegram message attribution in the composed user message", async () => {
     const { requests } = await startChain();
 
     server.enqueueMessage(privateMessage({ message_id: 35, text: "who am I talking to?" }));
     const msg = await waitForRequest(requests);
 
-    const serialized = JSON.stringify(msg.data);
-    expect(serialized).toContain("telegram");
-    // The attribution header would otherwise label a Telegram message as Discord.
-    expect(serialized).not.toContain("[discord");
+    const [message] = parseCmdRequestMessageData(msg.data).messages;
+    expect(message?.role).toBe("user");
+    const header =
+      typeof message?.content === "string" ? parseSurfaceMetadataLine(message.content) : null;
+    expect(header).toEqual({
+      version: 1,
+      meta: {
+        platform: "telegram",
+        user_id: "547663716",
+        user_name: "Ada",
+        message_id: "35",
+        message_time: "2023-11-14T22:13:20.000Z",
+      },
+    });
   });
 
   it("routes a group message that mentions the bot", async () => {

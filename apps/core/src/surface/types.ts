@@ -3,15 +3,6 @@ import type { AdapterPlatform } from "@stanley2058/lilac-event-bus";
 export type SurfacePlatform = Exclude<AdapterPlatform, "unknown"> | "unknown";
 
 /**
- * Surfaces whose inbound messages flow through the shared request router and
- * its message-composition pipeline.
- *
- * GitHub is deliberately absent: its webhook handlers publish
- * `cmd.request.message` directly and never emit adapter message events.
- */
-export type RoutedSurfacePlatform = "discord" | "telegram";
-
-/**
  * Every platform a `SessionRef`/`MsgRef` can address. This is the single
  * runtime source of truth for decoding persisted platform strings back into
  * those discriminated unions; keep it in sync with `SessionRef`/`MsgRef`.

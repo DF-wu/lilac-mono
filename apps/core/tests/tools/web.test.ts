@@ -1500,6 +1500,78 @@ describe("fetch URL protocols", () => {
 });
 
 describe("Responses search endpoint integration", () => {
+  it.each(["empty", "unreadable"] as const)(
+    "requires explicit opt-in for hosted search when provider configuration is %s",
+    async (state) => {
+      const models: string[] = [];
+      const server = startServer(async (request) => {
+        const body = await request.json();
+        models.push(body.model);
+        return Response.json({
+          status: "completed",
+          output: [{ type: "web_search_call", status: "completed" }],
+        });
+      });
+      let requested = false;
+      const tool = new Web({
+        ...baseWebDependencies,
+        loadWebToolConfig: async () => {
+          if (!requested && state === "unreadable") throw new Error("config unavailable");
+          return {
+            extractProviders: requested ? ["openai"] : [],
+            fetchMode: "auto",
+            firecrawlPolicy: undefined,
+            openaiPolicy: undefined,
+          };
+        },
+        getProviderEnvironment: () => ({
+          ...emptyEnvironment,
+          openai: { baseUrl: `${server.url}v1`, apiKey: "official-test-key" },
+        }),
+      });
+
+      expect((await tool.call("search", { query: "no opt-in" })).isErr()).toBe(true);
+      expect(models).toEqual([]);
+      requested = true;
+      await expect(toolValue(tool.call("search", { query: "opted in" }))).resolves.toEqual([]);
+      expect(models).toEqual(["gpt-5-mini"]);
+
+      requested = false;
+      expect((await tool.call("search", { query: "opt-in unavailable" })).isErr()).toBe(true);
+      expect(models).toEqual(["gpt-5-mini"]);
+    },
+  );
+
+  it("keeps Tavily first when no search provider is requested", async () => {
+    const paths: string[] = [];
+    const server = startServer((request) => {
+      paths.push(new URL(request.url).pathname);
+      return Response.json({
+        query: "default provider",
+        follow_up_questions: null,
+        answer: null,
+        images: [],
+        results: [
+          { url: "https://example.test", title: "Source", content: "Tavily result", score: 1 },
+        ],
+        response_time: 0,
+      });
+    });
+    const tool = new Web({
+      ...baseWebDependencies,
+      getProviderEnvironment: () => ({
+        ...emptyEnvironment,
+        tavily: { apiBaseUrl: server.url.toString(), apiKey: "tavily-test-key" },
+        openai: { baseUrl: `${server.url}v1`, apiKey: "official-test-key" },
+      }),
+    });
+
+    await expect(toolValue(tool.call("search", { query: "default provider" }))).resolves.toEqual([
+      { url: "https://example.test", title: "Source", content: "Tavily result", score: 1 },
+    ]);
+    expect(paths).toEqual(["/search"]);
+  });
+
   it.each(["bare", "official", "legacy", "named"] as const)(
     "uses %s endpoint selection and preserves citations",
     async (selection) => {

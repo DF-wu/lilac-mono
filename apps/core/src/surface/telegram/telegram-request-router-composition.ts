@@ -8,8 +8,8 @@ import {
   type CustomCommandManager,
 } from "../../custom-commands/manager";
 import { hasSurfaceAttachmentResolver, type SurfaceAdapter } from "../adapter";
+import { formatSurfaceMetadataLine } from "../bridge/surface-metadata";
 import type { MsgRef, SurfaceMessage, TelegramMsgRef } from "../types";
-import { formatSurfaceAttributionHeader } from "../bridge/request-composition/normalization";
 import {
   appendTelegramMediaToUserContent,
   createTelegramInboundMediaBudget,
@@ -270,12 +270,16 @@ export async function composeTelegramMessages(
       transform: message.ref.messageId === transformTargetId ? input.transformUserText : undefined,
       botNames: input.botNames,
     });
-    const header = formatSurfaceAttributionHeader({
+    const messageTime =
+      Number.isFinite(message.ts) && message.ts >= 0
+        ? new Date(message.ts).toISOString()
+        : undefined;
+    const header = formatSurfaceMetadataLine({
       platform: "telegram",
-      authorId: message.userId,
-      authorName: message.userName ?? `user_${message.userId}`,
-      messageId: message.ref.messageId,
-      messageTs: message.ts,
+      user_id: message.userId,
+      user_name: message.userName || `user_${message.userId}`,
+      message_id: message.ref.messageId,
+      ...(messageTime ? { message_time: messageTime } : {}),
     });
     const mainText = `${header}\n${text}`.trimEnd();
     const mediaParts = mediaPartsByMessageId.get(message.ref.messageId);

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import type { OpenAIWebSearchConfig } from "@stanley2058/lilac-utils/core-config/openai-web-search";
 import type { OpenAICompatibleServers } from "@stanley2058/lilac-utils/openai-compatible-servers";
 import type { Logger } from "@stanley2058/simple-module-logger";
 import {
@@ -22,15 +22,11 @@ import {
   createDefaultWebSearchProviders,
   resolveWebSearchProvider,
   webSearchInputSchema,
-  type OpenAIWebSearchContextSize,
   type WebSearchProvider,
   type WebSearchProviderId,
   type WebSearchResult,
 } from "./web-search";
-import {
-  resolveOpenAIWebSearchModel,
-  type ResolvedOpenAIWebSearchModel,
-} from "./web-search/openai-web-search-model";
+import { prepareOpenAIWebSearchProvider } from "./web-search/openai-web-search-model";
 import {
   FirecrawlPermitPool,
   FirecrawlPermitQueueTimedOut,
@@ -127,13 +123,8 @@ type WebToolConfig = {
   extractProviders: readonly WebSearchProviderId[];
   fetchMode: GetPageMode;
   firecrawlPolicy: FirecrawlPermitPolicy | undefined;
-  openaiPolicy: OpenAIWebSearchPolicy | undefined;
+  openaiPolicy: OpenAIWebSearchConfig | undefined;
   openAICompatibleServers?: OpenAICompatibleServers;
-};
-
-type OpenAIWebSearchPolicy = {
-  readonly model: string;
-  readonly searchContextSize: OpenAIWebSearchContextSize;
 };
 
 const RETRIABLE_WEB_PROVIDER_ERROR_PATTERNS = [
@@ -435,7 +426,6 @@ export class Web implements ServerTool {
   private webSearchProviders: readonly WebSearchProvider[] = [];
   private webSearchProviderError: string | null = null;
   private webSearchProviderKey: string | null = null;
-  private openaiSearchKeyFingerprint: string | null = null;
   private webFetchDefaultMode: GetPageMode = "auto";
 
   constructor(private readonly dependencies: WebDependencies = defaultWebDependencies) {
@@ -527,17 +517,6 @@ export class Web implements ServerTool {
     return loaded.value;
   }
 
-  private resolveOpenAISearchModel(config: WebToolConfig, environment: WebProviderEnvironment) {
-    return resolveOpenAIWebSearchModel({
-      model: config.openaiPolicy?.model,
-      openAICompatibleServers: config.openAICompatibleServers,
-      environment: {
-        openai: environment.openai,
-        ...(environment.openaiCompatible ? { openaiCompatible: environment.openaiCompatible } : {}),
-      },
-    });
-  }
-
   private async refreshWebConfig(): Promise<void> {
     const loadedConfig = await this.loadWebToolConfig();
     const config: WebToolConfig = loadedConfig ?? {
@@ -551,29 +530,12 @@ export class Web implements ServerTool {
       providerId.trim().toLowerCase(),
     );
     const environment = this.dependencies.getProviderEnvironment();
-    const searchResolution = this.resolveOpenAISearchModel(config, environment)
-      .mapError(formatTaggedErrorForLog)
-      .match<
-        | { model: ResolvedOpenAIWebSearchModel }
-        | { error: ReturnType<typeof formatTaggedErrorForLog> }
-      >({
-        ok: (model) => ({ model }),
-        err: (error) => ({ error }),
-      });
-    const openaiSearch = "model" in searchResolution ? searchResolution.model : undefined;
-    const searchSignature =
-      "error" in searchResolution
-        ? { error: searchResolution.error }
-        : {
-            provider: searchResolution.model.provider,
-            modelId: searchResolution.model.modelId,
-            spec: searchResolution.model.spec,
-            baseUrl: searchResolution.model.baseUrl,
-            hasApiKey: Boolean(searchResolution.model.apiKey),
-          };
-    const nextOpenAIKeyFingerprint = openaiSearch?.apiKey
-      ? createHash("sha256").update(openaiSearch.apiKey).digest("hex")
-      : null;
+    const openai = prepareOpenAIWebSearchProvider({
+      requested: normalizedRequested.includes("openai"),
+      policy: config.openaiPolicy,
+      environment,
+      openAICompatibleServers: config.openAICompatibleServers,
+    });
     const nextKey = JSON.stringify({
       requested: normalizedRequested,
       fetchMode: config.fetchMode,
@@ -584,29 +546,19 @@ export class Web implements ServerTool {
       hasExaApiKey: Boolean(environment.exa.apiKey),
       hasTavilyApiKey: Boolean(environment.tavily.apiKey),
       tavilyApiBaseUrl: environment.tavily.apiBaseUrl ?? null,
-      hasOpenAIApiKey: Boolean(environment.openai.apiKey),
-      openaiBaseUrl: environment.openai.baseUrl ?? null,
-      hasOpenAICompatibleApiKey: Boolean(environment.openaiCompatible?.apiKey),
-      openaiCompatibleBaseUrl: environment.openaiCompatible?.baseUrl ?? null,
-      openaiPolicy: config.openaiPolicy ?? null,
-      openaiSearch: searchSignature,
+      openai: openai.cacheKey,
     });
-    if (
-      nextKey === this.webSearchProviderKey &&
-      nextOpenAIKeyFingerprint === this.openaiSearchKeyFingerprint
-    )
-      return;
+    if (nextKey === this.webSearchProviderKey) return;
     this.webSearchProviderKey = nextKey;
-    this.openaiSearchKeyFingerprint = nextOpenAIKeyFingerprint;
     if (loadedConfig) {
       this.dependencies.firecrawlFetchPermits.configure(config.firecrawlPolicy);
       this.dependencies.firecrawlSearchPermits.configure(config.firecrawlPolicy);
     }
 
-    if ("error" in searchResolution && normalizedRequested.includes("openai")) {
+    if (openai.error) {
       this.logger.logError(
         "web.search provider 'openai' is unavailable: tools.web.openai.model cannot run web_search",
-        searchResolution.error,
+        openai.error,
       );
     }
 
@@ -620,15 +572,7 @@ export class Web implements ServerTool {
       exa: { baseUrl: environment.exa.baseUrl, apiKey: environment.exa.apiKey },
       tavilyApiKey: environment.tavily.apiKey,
       tavilyApiBaseUrl: environment.tavily.apiBaseUrl,
-      openai:
-        openaiSearch !== undefined
-          ? {
-              apiKey: openaiSearch.apiKey,
-              baseUrl: openaiSearch.baseUrl,
-              model: openaiSearch.modelId,
-              searchContextSize: config.openaiPolicy?.searchContextSize,
-            }
-          : { apiKey: undefined },
+      openai: openai.config,
     });
     const resolved = resolveWebSearchProvider({
       requested: config.extractProviders,
