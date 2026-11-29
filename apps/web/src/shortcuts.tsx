@@ -127,7 +127,7 @@ export function useAppShortcuts(options: {
     const pressed = recordedBinding(event);
     if (!pressed) return;
     const action = shortcutActions.find((action) => sameBinding(state.bindings[action], pressed));
-    if (!action) return;
+    if (!action || action === "holdToDictate") return;
     const editable =
       event.target instanceof Element &&
       !!event.target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');

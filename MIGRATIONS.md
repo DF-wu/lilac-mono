@@ -1078,3 +1078,13 @@ and tool exchanges.
 
 Drain active runs before downgrading. Older strict checkpoint readers may reject the new field
 and resume from accepted input instead of the repaired checkpoint.
+
+## Native hold-to-dictate shortcut
+
+Browser keybindings keep storage version 1 and the same installation/principal scope. The strict
+bindings object now accepts `holdToDictate`, defaulting only that field to `null` when absent. All
+previous actions remain required; unknown actions, malformed chords, and duplicate assignments still
+reject the stored value. Upgrading preserves every existing custom or unassigned binding without
+rewriting storage. Assigning the new shortcut saves it alongside existing bindings. Older web bundles
+reject that additional action and fall back to their defaults; export or retain the saved value before
+rolling back if custom bindings must be restored. No Core configuration, wire, or database change.

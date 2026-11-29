@@ -251,3 +251,10 @@ apps/web/src/config-ui/core-manifest.ts  # retains fork configuration in the YAM
 
 apps/core/tests/conversation/thread-embedding.test.ts  # verifies named endpoint document/query embeddings survive the tool-image wrapper and config replacement
 packages/utils/tests/openai-compatible-servers.test.ts  # verifies wrapped provider methods and upstream snapshot client caching
+
+# --- Native hold-to-dictate shortcut
+apps/web/src/keybindings.ts  # adds the unassigned action and strictly reads older v1 bindings without resetting user choices
+apps/web/src/shortcuts.tsx  # leaves hold-to-dictate dispatch to the eligible composer without swallowing unavailable chords
+apps/web/src/components/KeybindingsSettings.tsx  # describes press/release behavior in the existing shortcut recorder
+apps/web/tests/keybindings.test.ts  # covers saved-binding compatibility, strict validation, and modifier-first release
+apps/web/src/design-system/Controls.tsx  # renders the production shortcut settings including hold-to-dictate in the gallery
