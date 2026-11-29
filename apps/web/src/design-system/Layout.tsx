@@ -6,7 +6,7 @@ import { FileText } from "lucide-react";
 import { VirtualList } from "../components/ui";
 import { Button } from "../components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/ui/resizable";
-import { Wordmark } from "../components/LilacMark";
+import { Wordmark } from "../components/Wordmark";
 import { Section } from "./shared";
 
 export const listItems = [...Array.from({ length: 100 }).keys()].map((index) => ({

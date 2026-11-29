@@ -1,6 +1,10 @@
 # Catalina Mono
 
 <p align="center">
+  <img src="apps/web/src/assets/logo.svg" alt="Catalina Mono logo" width="120">
+</p>
+
+<p align="center">
   <strong>Event-driven AI Agent Runtime for Web, Discord, Telegram, GitHub, and the local terminal</strong>
 </p>
 

@@ -1,7 +1,7 @@
 import "./design-system.css";
 import { AppearanceSettings } from "./components/AppearanceSettings";
 import { ReconnectionDemo } from "./components/ReconnectionDemo";
-import lilacLogo from "./assets/logo.svg";
+import catalinaLogo from "./assets/logo.svg";
 import { ActivityItem, ActivitySourceContext } from "./components/ActivityLog";
 import { activityTextOptions } from "./queries";
 import type { DisplayPart } from "@stanley2058/lilac-client-protocol";
@@ -109,7 +109,7 @@ export default function DesignSystem() {
             </Link>
             <div className="ds-header-main flex items-start workspace:items-center justify-between gap-6">
               <div>
-                <span className="ds-eyebrow text-primary text-sm font-semibold">Lilac</span>
+                <span className="ds-eyebrow text-primary text-sm font-semibold">Catalina Mono</span>
                 <h1>Design system</h1>
                 <p>Components, states, and patterns used in the native app.</p>
               </div>
@@ -220,7 +220,7 @@ export default function DesignSystem() {
                       preview={{
                         title: "A quiet weekend",
                         description: "A few places to explore, with time to stop along the way.",
-                        image: lilacLogo,
+                        image: catalinaLogo,
                       }}
                     >
                       Preview with image

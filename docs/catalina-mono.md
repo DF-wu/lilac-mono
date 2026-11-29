@@ -8,12 +8,26 @@ Catalina Mono 是 DF-wu 獨立維護的 downstream fork。上游專案使用 **L
 
 | 範圍 | 這次的處理 |
 | --- | --- |
-| 專案入口 | 中英文 README、文件索引、架構、開發與安裝文件、fork 差異說明使用 Catalina Mono。英文 README 移除上游 Lilac 標誌，並在兩份 README 標明上游來源。 |
+| 專案入口 | 中英文 README、文件索引、架構、開發與安裝文件、fork 差異說明使用 Catalina Mono。兩份 README 使用 Catalina Mono 標誌，並標明上游來源。 |
 | 開發工具 | 根 workspace 私有名稱與 Bun lockfile、Serena 專案名稱使用 `catalina-mono`。內部、已發布的套件及 import 繼續使用 `@stanley2058/lilac-*`。 |
 | GitHub 維運 | 上游同步、Core `latest` tag 歸屬與 fork 發行標題以 repository ID 選擇行為。既有 GitHub URL 在 slug 切換前繼續使用，歷史 PR／commit 連結依 GitHub 的轉址保留。 |
 | 映像與部署 | Catalina／Claudia 變體繼續發布至 `ghcr.io/df-wu/lilac-mono`，包括 `catalina`、`claudia`、`latest` 及版本 tags。排程發行仍建立相同路徑的映像 digests，且由變體 workflow 擁有 Core `latest` tag。其他映像、Compose service、容器名稱和 UID 沿用既有值。 |
-| 執行期與資料 | Web／PWA、TUI、安裝器與助理顯示名稱沿用現有 Lilac 字樣與圖示。安裝器 binary、`LILAC_*`／`LL_*` 環境變數、HTTP headers、Redis／SQLite／瀏覽器資料、wire 和 plugin 識別碼沿用既有契約。現有環境可沿用部署和設定，無需資料遷移。 |
+| 執行期與資料 | Web／PWA 使用 Catalina Mono 品牌。TUI、安裝器與助理顯示名稱沿用既有名稱。安裝器 binary、`LILAC_*`／`LL_*` 環境變數、HTTP headers、Redis／SQLite／瀏覽器資料、wire 和 plugin 識別碼沿用既有契約。現有環境可沿用部署和設定，無需資料遷移。 |
 | 上游與歷史 | 上游 release installer 預設、已發布套件的 source metadata、上游 commit 與 PR 連結、vendor notices 和歷史紀錄保留各自的來源名稱。 |
+
+## 品牌資產
+
+標誌採用海岸輪廓形狀的 C 和琥珀色信號點。海軍藍底色在明暗介面上都能呈現相同配色，海平線則在大尺寸保留細節。
+
+中英文 README、Web 字標與瀏覽器頁籤共用 [SVG 原稿](../apps/web/src/assets/logo.svg)。登入畫面、側欄與設計系統共用同一份字標。由 SVG 匯出的 180 px PNG 用於 Apple 主畫面，192 與 512 px PNG 供 [Web App manifest](../apps/web/public/manifest.webmanifest) 使用。Manifest 的 `id`、`start_url` 和 `scope` 沿用 `/`。
+
+更新原稿後，可從 repo 根目錄用 `rsvg-convert` 重新匯出各尺寸。
+
+```sh
+rsvg-convert -b '#133248' -w 180 -h 180 apps/web/src/assets/logo.svg -o apps/web/public/apple-touch-icon.png
+rsvg-convert -w 192 -h 192 apps/web/src/assets/logo.svg -o apps/web/public/catalina-192.png
+rsvg-convert -w 512 -h 512 apps/web/src/assets/logo.svg -o apps/web/public/catalina-512.png
+```
 
 ## GitHub 切換順序
 
