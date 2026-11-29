@@ -94,6 +94,7 @@ import {
   insertLiteralWorkflowRunIds,
   type CompletionRange,
 } from "./composer-tiptap";
+import { caretRefreshKey, composerCaretRefresh } from "./composer-caret-refresh";
 export {
   composerSubmission,
   remapComposerAttachments,
@@ -472,6 +473,7 @@ const ComposerEditorInstance = memo(function ComposerEditorInstance(
           }),
       }),
       Placeholder.configure({ placeholder: () => current.current.placeholder }),
+      composerCaretRefresh,
       attachmentNode.extend({
         addNodeView: () =>
           ReactNodeViewRenderer(AttachmentElement, {
@@ -608,7 +610,8 @@ const ComposerEditorInstance = memo(function ComposerEditorInstance(
       p.onPlainText(plain, text);
       p.onPrefix(composerCompletionPrefix(editor));
     },
-    onSelectionUpdate: ({ editor }) => {
+    onSelectionUpdate: ({ editor, transaction }) => {
+      if (transaction.getMeta(caretRefreshKey)) return;
       const p = current.current;
       p.savedSelection.current = {
         documentKey: p.documentKey,
