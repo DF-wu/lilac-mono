@@ -9,7 +9,7 @@ commands, and use web tools. You choose its models and the channels where it can
 integrations add computer use and GitHub access.
 
 <p align="center">
-  <a href="https://github.com/DF-wu/lilac-mono/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/DF-wu/lilac-mono/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/DF-wu/catalina-mono/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/DF-wu/catalina-mono/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/stanley2058/lilac-mono"><img alt="Upstream" src="https://img.shields.io/badge/upstream-stanley2058%2Flilac--mono-6f42c1"></a>
   <a href="./package.json"><img alt="Bun 1.4.5" src="https://img.shields.io/badge/Bun-1.4.5-14151a?logo=bun&logoColor=white"></a>
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-2ea44f"></a>
@@ -98,8 +98,8 @@ Git conflicts open fork review PRs for human resolution. See the
 Requirements: Docker Compose 2.30 or newer, Bun 1.4.5, and at least one model provider credential matching the `models.main` configuration. A valid `DISCORD_TOKEN` is required only when Discord is enabled. All surface allowlists remain fail-closed.
 
 ```bash
-git clone https://github.com/DF-wu/lilac-mono.git
-cd lilac-mono
+git clone https://github.com/DF-wu/catalina-mono.git
+cd catalina-mono
 bun install
 
 cp .env.example .env
@@ -317,7 +317,7 @@ See [`AGENTS.md`](./AGENTS.md) for each workspace's build, test, and typecheck c
 
 `.github/workflows/sync-upstream.yml` checks upstream `main` every 6 hours. A clean merge is committed on a candidate branch, verified by full CI, then fast-forwarded into `main` before image publication. Only Git conflicts open a PR requesting `Catalina-df` review; Claude Action supplies read-only analysis and never repairs code. See [workflow and prompt configuration](./docs/upstream-sync.md).
 
-- Report new fork features, deployment workflows, Telegram issues, OpenAI `web.search` issues, or OpenAI-compatible image provider issues in [Catalina Mono’s issue tracker](https://github.com/DF-wu/lilac-mono/issues).
+- Report new fork features, deployment workflows, Telegram issues, OpenAI `web.search` issues, or OpenAI-compatible image provider issues in [Catalina Mono’s issue tracker](https://github.com/DF-wu/catalina-mono/issues).
 - For an issue reproducible without fork modifications, first confirm the upstream state, then report it to [`stanley2058/lilac-mono`](https://github.com/stanley2058/lilac-mono/issues).
 - Features historically contributed by this fork and accepted upstream are no longer listed as current differences. See [`docs/fork-differences.md`](./docs/fork-differences.md#accepted-upstream-contributions) for the list.
 - Fork behavior lives in fork-owned modules; upstream files are touched only at thin seams. `bun run fork:footprint` checks every modified upstream file against [`scripts/fork/upstream-footprint.txt`](./scripts/fork/upstream-footprint.txt), and [`docs/fork-differences.md`](./docs/fork-differences.md#fork-code-layout) maps each feature to its modules and seams.
@@ -348,10 +348,10 @@ Vendored/reference material in `ref/` is subject to its original license terms.
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=DF-wu/lilac-mono&amp;type=date">
+<a href="https://www.star-history.com/?repos=DF-wu/catalina-mono&amp;type=date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date&amp;theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date" />
-    <img alt="GitHub stars over time for Catalina Mono" src="https://api.star-history.com/svg?repos=DF-wu/lilac-mono&amp;type=Date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DF-wu/catalina-mono&amp;type=Date&amp;theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=DF-wu/catalina-mono&amp;type=Date" />
+    <img alt="GitHub stars over time for Catalina Mono" src="https://api.star-history.com/svg?repos=DF-wu/catalina-mono&amp;type=Date" />
   </picture>
 </a>
