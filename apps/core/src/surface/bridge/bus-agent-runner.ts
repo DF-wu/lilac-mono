@@ -1,5 +1,6 @@
 import { projectAssistantTextHistory } from "./request-composition/normalization";
 import { recoverAnthropicThinking } from "../../agent/anthropic-thinking-recovery";
+import { createModelMediaFilter } from "../../agent/model-media-filter";
 import { findCatalogModel } from "@stanley2058/lilac-utils";
 import { adaptToolResultToHost } from "../../tools/tool-result-adapters";
 import { planJobEventBoundary } from "../../jobs/job-events";
@@ -18,6 +19,7 @@ import {
 } from "../../mcp/image-checkpoint";
 import {
   createCoreAgentComposition,
+  resolveModelViewMediaTarget,
   resolveStoredResourceProviderTarget,
   selectNextNativeModelFallback,
   prepareCoreProviderBinding,
@@ -451,7 +453,10 @@ export function resolveCoreStableNamedContinuation(input: {
 
 export { shouldUsePersistentCoreClaudeRuntime } from "../../agent/claude-composition";
 
-export { resolveStoredResourceProviderTarget } from "../../agent/agent-composition";
+export {
+  resolveModelViewMediaTarget,
+  resolveStoredResourceProviderTarget,
+} from "../../agent/agent-composition";
 
 export function toIdleRetryDecision(
   backoff: ResultType<RetryBackoffAttempt | null, RetryBackoffAborted | RetryBackoffDelayFailed>,
@@ -5066,6 +5071,7 @@ export async function startBusAgentRunner(params: {
             });
             return true;
           };
+          const modelMediaFilter = createModelMediaFilter();
           const turnErrorHandler = async <ErrorCause>(
             error: ErrorCause,
             errorContext: Parameters<
@@ -5243,8 +5249,15 @@ export async function startBusAgentRunner(params: {
               transformContext,
               fullBudget,
             );
+            const mediaFiltered = modelMediaFilter.apply(
+              historyPrepared,
+              resolveModelViewMediaTarget({
+                provider: activeBinding.resolved.provider,
+                capability: activeBinding.capabilityInfo,
+              }),
+            );
             // First, remove pathological binary blobs from the *model-facing* view.
-            const scrubbed = scrubLargeBinaryForModelView(historyPrepared, {
+            const scrubbed = scrubLargeBinaryForModelView(mediaFiltered, {
               maxBytesPerPart: cfg.tools.media.maxInlineBytesPerPart,
               maxBytesTotal: cfg.tools.media.maxInlineBytesTotal,
             });

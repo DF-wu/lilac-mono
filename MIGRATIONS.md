@@ -764,6 +764,17 @@ metadata and reads. Other native threads keep `native:<threadId>`. Changing the 
 re-splits the DM on the next refresh. Downgrading requires rebuilding the derived index for the older
 runtime.
 
+### Discord relay records
+
+The Discord surface store creates `discord_relay_messages`, `discord_relay_refs`, and
+`discord_relay_results` on first start. No existing data changes. The fork leaves the new
+cross-surface relay control unbound and does not derive Native read authority from these records.
+Existing relay metadata stays readable in stored surface projections. The tables are not used by
+older builds; rolling back does not need a table deletion. Ordinary Discord reads and the existing
+Native Discord webhook mirror retain their authorization and routing paths. Discord thread-control
+reads remain limited to posted messages; the new message-target internal transcript reader is withheld
+for every config version. Use a channel id, mention or alias and posted-message item ids.
+
 ### Background jobs
 
 Core creates `background-jobs.db` and the `background-jobs/` log directory on first start. No existing

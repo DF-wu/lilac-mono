@@ -34,7 +34,7 @@ apps/core/src/runtime/create-core-runtime.ts  # constructs and registers the Tel
 apps/core/src/runtime/main.ts  # settles Core creation/start Results through the fork-owned startCoreRuntime helper
 apps/core/src/ssh/ssh-exec.ts  # PR119: preserves bounded output drain and handles cancelled dispatch, async stdin failures, Panic cleanup, and surviving process-group helpers
 apps/core/src/surface/adapter.ts  # adds the optional attachment-resolver capability and resolve-attachment operation
-apps/core/src/surface/bridge/bus-agent-runner.ts  # labels telegram requests for conversation recall
+apps/core/src/surface/bridge/bus-agent-runner.ts  # Telegram recall and authority; retains capability-only media views without ambiguous provider-rejection stripping
 apps/core/src/surface/bridge/bus-agent-runner/auto-inject-thread-search.ts  # F01–F08/F14/F15: Surface registration/origin/resource seams on current upstream shared owners
 apps/core/src/surface/bridge/request-composition/attachments.ts  # resolves Telegram attachment refs during composition
 apps/core/src/surface/bridge/request-composition/normalization.ts  # platform-aware routed-surface normalization
@@ -251,9 +251,6 @@ apps/web/src/config-ui/core-manifest.ts  # retains fork configuration in the YAM
 
 apps/core/tests/conversation/thread-embedding.test.ts  # verifies named endpoint document/query embeddings survive the tool-image wrapper and config replacement
 packages/utils/tests/openai-compatible-servers.test.ts  # verifies wrapped provider methods and upstream snapshot client caching
-
-apps/core/src/agent/rejected-input-media-recovery.ts  # omits broad media-stripping retry that cannot safely identify a rejected attachment
-apps/core/tests/agent/rejected-input-media-recovery.test.ts  # replaces stripping-policy tests with canonical-media preservation at the normal runner entry point
 
 # --- Native hold-to-dictate shortcut
 apps/web/src/keybindings.ts  # adds the unassigned action and strictly reads older v1 bindings without resetting user choices

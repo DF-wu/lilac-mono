@@ -154,10 +154,11 @@ export function DictationButton({
       if (!held.current || !binding || !bindingReleased(event.code, binding)) return;
       held.current = false;
       if (!keyboardTake.current) return;
-      if (!eligible() || currentState.current !== "recording") {
+      if (!eligible() || currentState.current === "requesting") {
         cancelKeyboard();
         return;
       }
+      // The recording limit may already have started transcription; stop() then does nothing.
       dictation.stop();
     };
     const blur = () => {

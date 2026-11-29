@@ -15,7 +15,7 @@ It adds no service, dependency, transport, or send path.
 - [Architecture policy](../scripts/architecture/README.md) and
   [upstream seam registrations](../scripts/fork/upstream-footprint.txt).
 
-## Regression results
+## Original delivery regression results
 
 | Check | Result |
 | --- | --- |
@@ -40,11 +40,45 @@ Selecting the already-installed Rust 1.94.1 toolchain with a command-local PATH 
 `RUSTUP_TOOLCHAIN=1.94.1` resolved it; no host configuration was changed. An introduced React
 Compiler callback-initialization regression was fixed before the successful final checks.
 
-Current upstream main was verified as `0687b3a96ee403ecaebb362375b661b5c7e6e28b` via
+For the original delivery, upstream main was verified as `0687b3a96ee403ecaebb362375b661b5c7e6e28b` via
 `git ls-remote upstream refs/heads/main`. The footprint comparison uses merge base
 `2857d3076fee6561e86e94b97d78173715f0af61`. Five necessary upstream-owned shortcut/gallery
 seams are registered; the recorder/uploader stays fork-owned. Pristine fork main has no footprint
 failures to mask or waive.
+
+## Main integration verification
+
+PR #137 was rechecked after merging fork main `fa4954f4803ca1bbdbc17b7fc13a73d427aff6b5`
+into prior feature head `d4562c0af62549f11ed5f8f061d360044994df74` on 2026-11-29.
+The pinned current upstream remains `0687b3a96ee403ecaebb362375b661b5c7e6e28b`.
+
+The new main delta adds Discord relay records, posted-message-only Discord inspection, model-facing
+media filtering and Bun/type updates to 1.4.5. Core Config v3, Settings/config callables and their
+authority rules were already in the common baseline through #127; named OpenAI-compatible servers
+were already integrated through #132. This delta changes no Native web source, client wire schema,
+Core configuration schema, or browser preference codec. The ASR endpoint remains a direct browser
+upload destination, independent of the model provider. ASR settings and saved shortcut mappings keep
+their existing installation/principal scope and version-1 compatibility behavior.
+
+The sole merge conflict was `scripts/fork/upstream-footprint.txt`. Its resolution retains main's
+canonical entries and reasons plus exactly five shortcut/gallery seams. `MIGRATIONS.md` preserves
+both main's Discord relay note and the feature's browser shortcut note. The final feature delta
+against current main contains the original 13 paths, plus the following correction within those paths.
+
+Review reproduced one existing edge case: when the two-minute recording limit had already started
+transcription, releasing the held chord aborted that upload. Release now lets an existing
+transcription finish, while early release during microphone permission still cancels. A browser
+regression advances the recording deadline with Playwright's clock and verifies one upload and
+editable draft insertion. Escape, focus/page loss, navigation and authority/settings changes retain
+their cancellation paths. The feature correction introduces no provider, auth, configuration or deployment change.
+
+The merged tree passes 58 focused shortcut/recorder/editor tests, 24 Core Config v1/v2/v3
+compatibility tests, all 846 web tests, all 58 repository gates, and the web production build/typecheck.
+The synthetic Chromium suite passes all 15 original scenarios plus the recording-limit regression
+(16 total). Strict comparison against the same pinned upstream passes for clean committed main
+(239 allowed) and the merged feature (244 allowed), both with zero unlisted or stale entries.
+The expected footprint delta is exactly the five shortcut/gallery seams. `git diff --check` passes.
+The hardware, permission-dialog and real-ASR limits below still apply.
 
 ## Reproduce locally
 

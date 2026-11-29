@@ -6,15 +6,20 @@ import { captureError } from "../../shared/error-capture";
 import {
   SurfaceInvalidInput,
   SurfaceOperationUnsupported,
+  SurfacePermissionDenied,
   SurfaceUnavailable,
   type SurfaceAdapter,
   type SurfaceOperation,
 } from "../adapter";
+import { formatDiscordMessageRequestId } from "../bridge/request-ids";
+import { nativeThreadId } from "../native/native-protocol";
 import {
   boundTimelineText,
   type SurfaceThreadControlPort,
   type ThreadReadInput,
+  type ThreadInterruptResult,
   type ThreadReadResult,
+  type ThreadSendResult,
   type ThreadTimelineItem,
 } from "../thread-control";
 import type { SurfaceToolTargetRouting } from "../protocol";
@@ -23,16 +28,36 @@ import {
   bestEffortAliasForDiscordChannelId,
   discordToolTargetRouting,
 } from "./discord-tool-targets";
+import {
+  DISCORD_RELAY_MAX_MESSAGE_CHARS,
+  discordRelayNonce,
+  formatDiscordRelayText,
+  parseDiscordMessageTarget,
+  type DiscordRelayPort,
+  type DiscordRouterView,
+} from "./discord-relay";
+import type { TranscriptStore } from "../../transcript/transcript-store";
 
 const discordTargets: SurfaceToolTargetRouting<"discord"> = discordToolTargetRouting;
 
-function unsupported(operation: SurfaceOperation) {
+function unsupported(operation: SurfaceOperation, message: string) {
+  return Result.err(new SurfaceOperationUnsupported({ platform: "discord", operation, message }));
+}
+
+function invalidRead(message: string) {
   return Result.err(
-    new SurfaceOperationUnsupported({
+    new SurfaceInvalidInput({
       platform: "discord",
-      operation,
-      message: "Agents can read Discord channels but cannot message or stop them",
+      operation: "list-messages",
+      field: "id",
+      message,
     }),
+  );
+}
+
+function invalidSend(field: string, message: string) {
+  return Result.err(
+    new SurfaceInvalidInput({ platform: "discord", operation: "send-message", field, message }),
   );
 }
 
@@ -77,14 +102,19 @@ async function captureDiscordThreadReadOperation<T>(
 }
 
 /**
- * Read-only thread control for Discord. Reads use the same channel allowlist as the surface
- * message tools, because Lilac has no per-user Discord read access to check.
+ * Thread control for Discord. Reads use the same channel allowlist as the surface message tools,
+ * because Lilac has no per-user Discord read access to check. A send from a native run posts a
+ * relay message that mentions the bot, so the channel's router steers its running request or
+ * starts one, as it would for that user's own mention.
  */
 export function createDiscordThreadControl(input: {
   readonly adapter: SurfaceAdapter;
   readonly getConfig: () => Promise<CoreConfig>;
+  readonly relay?: DiscordRelayPort;
+  readonly router?: DiscordRouterView;
+  readonly transcriptStore?: () => TranscriptStore | undefined;
 }): SurfaceThreadControlPort {
-  const { adapter, getConfig } = input;
+  const { adapter, getConfig, relay } = input;
 
   async function resolveChannel(threadId: string, config: CoreConfig) {
     const resolved = await discordTargets.resolveSession({
@@ -134,6 +164,10 @@ export function createDiscordThreadControl(input: {
         "Discord configuration is unavailable",
       );
       if (config.isErr()) return Result.err(config.error);
+      if (parseDiscordMessageTarget(threadId))
+        return invalidRead(
+          "Discord message-target transcript reads are unavailable; use the channel id to read posted messages",
+        );
       const target = await resolveChannel(threadId, config.value);
       if (target.isErr()) return Result.err(target.error);
       const { channelId } = target.value.sessionRef;
@@ -154,7 +188,8 @@ export function createDiscordThreadControl(input: {
       const last = ordered.at(-1)?.ref.messageId ?? read.after;
       return Result.ok({
         ...header,
-        activeRunId: null,
+        activeRunId: input.router?.activeRequest(channelId)?.requestId ?? null,
+        // Discord keeps only posted messages, so both views return the same text items.
         items: ordered.flatMap(
           (message) => timelineItem(message, self.value, read.maxCharsPerItem) ?? [],
         ),
@@ -163,11 +198,138 @@ export function createDiscordThreadControl(input: {
         ...(last ? { after: last } : {}),
       });
     },
-    async send() {
-      return unsupported("send-message");
+    async send(caller, threadId, send) {
+      return Result.gen(async function* () {
+        if (!relay) return unsupported("send-message", "Discord relay is not available");
+        if (send.mode === "queue")
+          return invalidSend(
+            "mode",
+            "Discord threads take steer or auto; a message cannot wait behind a Discord run",
+          );
+        const source = caller.source;
+        if (!source)
+          return Result.err(
+            new SurfacePermissionDenied({
+              platform: "discord",
+              operation: "send-message",
+              message: "Only a native run with a linked Discord account can message Discord",
+            }),
+          );
+        const messageTarget = parseDiscordMessageTarget(threadId);
+        const config = await getConfig();
+        const target = yield* Result.await(
+          resolveChannel(messageTarget?.channelId ?? threadId, config),
+        );
+        const { channelId } = target.sessionRef;
+        const nonce = discordRelayNonce(send.commandId, {
+          userId: source.userId,
+          threadId: nativeThreadId(caller.sourceThreadId),
+          channelId,
+        });
+        // A keyed retry returns what the first attempt reported, before anything below can change.
+        const replayed = send.commandId ? relay.findRelayResult(nonce) : null;
+        if (replayed) return Result.ok(replayed);
+        const self = yield* Result.await(selfUserId());
+        // A session runs one request at a time, so a steer goes to that run whichever message the
+        // caller named. The router steers any steer relay into it; the relay replies to the run's
+        // latest output when there is one, so Discord shows where it landed.
+        const steering = send.mode === "steer" ? input.router?.activeRequest(channelId) : undefined;
+        const steerOutput = steering?.outputMessageIds.at(-1);
+        // Otherwise a message target continues the thread through that message, and a channel
+        // target starts one.
+        const replyTo =
+          messageTarget && !steering
+            ? yield* Result.await(
+                adapter.readMsg({
+                  platform: "discord",
+                  channelId,
+                  messageId: messageTarget.messageId,
+                }),
+              )
+            : null;
+        if (messageTarget && !steering && !replyTo)
+          return invalidSend("id", `No Discord message ${messageTarget.messageId} in ${channelId}`);
+        const text = formatDiscordRelayText({
+          botUserId: self,
+          senderMention: `<@${caller.userId}>`,
+          text: send.text,
+        });
+        if (text.length > DISCORD_RELAY_MAX_MESSAGE_CHARS)
+          return invalidSend(
+            "message",
+            `Discord messages hold ${DISCORD_RELAY_MAX_MESSAGE_CHARS} characters; this relay needs ${text.length}`,
+          );
+        const replyToMessageId = steerOutput ?? replyTo?.ref.messageId;
+        const admission = input.router?.relayAdmission({
+          sessionId: channelId,
+          ...(replyToMessageId ? { replyToMessageId } : {}),
+          replyToBot: steerOutput !== undefined || replyTo?.userId === self,
+          steer: send.mode === "steer",
+        }) ?? { kind: "starts", queued: false };
+        const sent = yield* Result.await(
+          relay.sendRelayMessage({
+            channelId,
+            text,
+            ...(replyToMessageId ? { replyToMessageId } : {}),
+            origin: {
+              nonce,
+              platform: source.platform,
+              threadId: nativeThreadId(caller.sourceThreadId),
+              userId: source.userId,
+              discordUserId: caller.userId,
+              mode: send.mode,
+            },
+          }),
+        );
+        const result: ThreadSendResult =
+          admission.kind === "joins"
+            ? { disposition: "steered", messageId: sent.messageId, runId: admission.requestId }
+            : {
+                disposition: admission.queued ? "queued" : "started",
+                messageId: sent.messageId,
+                runId: formatDiscordMessageRequestId({ channelId, messageId: sent.messageId }),
+              };
+        return Result.ok(relay.recordRelayResult(nonce, result));
+      });
     },
-    async interrupt() {
-      return unsupported("send-message");
+    async interrupt(caller, threadId, stop) {
+      return Result.gen(async function* () {
+        if (!relay) return unsupported("send-message", "Discord relay is not available");
+        if (!caller.source)
+          return Result.err(
+            new SurfacePermissionDenied({
+              platform: "discord",
+              operation: "send-message",
+              message: "Only a native run with a linked Discord account can stop a Discord run",
+            }),
+          );
+        const messageTarget = parseDiscordMessageTarget(threadId);
+        const config = await getConfig();
+        const target = yield* Result.await(
+          resolveChannel(messageTarget?.channelId ?? threadId, config),
+        );
+        const { channelId } = target.sessionRef;
+        // A session runs one request at a time; stopping it is the channel's Cancel button.
+        const active = input.router?.activeRequest(channelId);
+        if (stop.runId && stop.runId !== active?.requestId) {
+          const ended: ThreadInterruptResult = { status: "ended", runId: stop.runId };
+          return Result.ok(ended);
+        }
+        if (!active) {
+          const idle: ThreadInterruptResult = { status: "idle" };
+          return Result.ok(idle);
+        }
+        await relay.cancelRequest({
+          channelId,
+          requestId: active.requestId,
+          discordUserId: caller.userId,
+        });
+        const cancelled: ThreadInterruptResult = { status: "cancelled", runId: active.requestId };
+        return Result.ok(cancelled);
+      });
+    },
+    relaySources(threadId) {
+      return relay?.relaySourcesForChannel(threadId) ?? [];
     },
   };
 }

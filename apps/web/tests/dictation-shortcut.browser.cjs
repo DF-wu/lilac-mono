@@ -448,6 +448,27 @@ async function test(name, run) {
     responseGate();
     assert.doesNotMatch(await editor.innerText(), /Synthetic dictated paragraph 6/);
   });
+  await test("release after the two-minute limit preserves the already-started transcription", async () => {
+    await page.clock.install();
+    respond = false;
+    await down();
+    await data();
+    const next = page.waitForRequest(origin + "/fixture-asr");
+    await page.clock.fastForward(120_000);
+    await next;
+    await page.getByRole("status").filter({ hasText: "Transcribing…" }).waitFor();
+    assert.equal(uploads.length, 7);
+    await release();
+    assert.equal(
+      await page.getByRole("status").filter({ hasText: "Transcribing…" }).isVisible(),
+      true,
+      "Releasing the chord must not cancel a take already stopped by the recording limit",
+    );
+    respond = true;
+    responseGate();
+    await idle();
+    assert.match(await editor.innerText(), /Synthetic dictated paragraph 7/);
+  });
   assert.equal(sends.length, 0);
   assert.deepEqual(errors, []);
   fs.writeFileSync(
