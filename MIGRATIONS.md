@@ -766,13 +766,12 @@ runtime.
 
 ### Discord relay records
 
-The Discord surface store creates `discord_relay_messages`, `discord_relay_refs`, and `discord_relay_results` on first start. No
-existing data changes. A native `orchestrate send` with `client: discord` writes a relay row before it
-posts, and the Discord router links the consuming request's output messages to it. Relay messages carry
-`raw.discord.relay` on adapter events and a `relay` object in their `LILAC_META` line. A rollback leaves
-the tables unused: the older build treats a relay as ordinary bot output, so it no longer routes it, and
-an admitted relay's stored surface projection keeps its relay metadata. Discord runs on the older build
-cannot read the relaying native thread.
+The Discord surface store creates `discord_relay_messages`, `discord_relay_refs`, and
+`discord_relay_results` on first start. No existing data changes. The fork leaves the new
+cross-surface relay control unbound and does not derive Native read authority from these records.
+Existing relay metadata stays readable in stored surface projections. The tables are not used by
+older builds; rolling back does not need a table deletion. Ordinary Discord reads and the existing
+Native Discord webhook mirror retain their authorization and routing paths.
 
 ### Background jobs
 

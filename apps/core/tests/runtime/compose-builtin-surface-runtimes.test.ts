@@ -1,4 +1,4 @@
-import { parseCoreConfigV2ToUniversal } from "@stanley2058/lilac-utils";
+import { parseCoreConfigV2ToUniversal, type CoreConfig } from "@stanley2058/lilac-utils";
 import { describe, expect, it } from "bun:test";
 import {
   createLilacBus,
@@ -22,11 +22,15 @@ import type { TelegramAdapterHealthSnapshot } from "../../src/surface/telegram/t
 import { nativeSurfaceProtocol } from "../../src/surface/native/native-protocol";
 import type { SurfaceRuntimeDescriptor } from "../../src/surface/runtime-descriptor";
 import { createInMemoryDeliveryBus } from "../helpers/in-memory-delivery-bus";
+import type { DiscordRelayPort } from "../../src/surface/discord/discord-relay";
 
 function createComposition(input: {
   readonly webhookSecret?: string;
   readonly githubAppCredentialsAvailable: boolean;
   readonly discordHealth?: SurfaceRuntimeHealthPort;
+  readonly discordMessageRelay?: DiscordRelayPort;
+  readonly config?: CoreConfig;
+  readonly discordAdapter?: Pick<SurfaceAdapter, "listSessions" | "getSelf" | "listMsg">;
   readonly telegramEnabled?: boolean;
   readonly discordEnabled?: boolean;
   readonly nativeDescriptor?: SurfaceRuntimeDescriptor<"native">;
@@ -43,7 +47,7 @@ function createComposition(input: {
   let telegramConnections = 0;
   let telegramInitialized = false;
   const fatalErrors: Error[] = [];
-  const discordAdapter = {} as SurfaceAdapter;
+  const discordAdapter = Object.assign({} as SurfaceAdapter, input.discordAdapter);
   const githubAdapter = {} as SurfaceAdapter;
   const telegramAdapter = Object.assign({} as SurfaceAdapter, {
     initialize: async () => {
@@ -75,7 +79,8 @@ function createComposition(input: {
   const created = composeBuiltinSurfaceRuntimes({
     discordAdapter,
     discordEnabled: input.discordEnabled,
-    getConfig: async () => parseCoreConfigV2ToUniversal({}),
+    ...(input.discordMessageRelay ? { discordMessageRelay: input.discordMessageRelay } : {}),
+    getConfig: async () => input.config ?? parseCoreConfigV2ToUniversal({}),
     nativeDescriptor: input.nativeDescriptor,
     githubAdapter,
     descriptorBoundDiscordEventSource: createDescriptorBoundSurfaceEventSource(
@@ -146,6 +151,69 @@ function createComposition(input: {
 }
 
 describe("built-in surface runtime composition", () => {
+  it("withholds relay control and source authority even from a legacy composition input", async () => {
+    const relayEffects: string[] = [];
+    const composition = createComposition({
+      githubAppCredentialsAvailable: false,
+      config: parseCoreConfigV2ToUniversal({
+        configVersion: 2,
+        surface: { discord: { allowedChannelIds: ["111"] } },
+      }),
+      discordAdapter: {
+        listSessions: async () => Result.ok([]),
+        getSelf: async () => ({ platform: "discord", userId: "bot", userName: "fixture" }),
+        listMsg: async () =>
+          Result.ok([
+            {
+              ref: { platform: "discord", channelId: "111", messageId: "1" },
+              session: { platform: "discord", channelId: "111" },
+              userId: "reader",
+              text: "Existing Discord read",
+              ts: 1,
+            },
+          ]),
+      },
+      discordMessageRelay: {
+        sendRelayMessage: async () => {
+          relayEffects.push("send");
+          return Result.ok({ platform: "discord", channelId: "111", messageId: "1" });
+        },
+        cancelRequest: async () => {
+          relayEffects.push("interrupt");
+        },
+        relaySourcesForChannel: () => {
+          relayEffects.push("sources");
+          return [{ platform: "native", threadId: "private-fixture", userId: "owner" }];
+        },
+        findRelayResult: () => null,
+        recordRelayResult: (_nonce, result) => result,
+      },
+    });
+    const port = composition.registry.threadControlResolver().resolve("discord");
+    if (!port) throw new Error("Missing preexisting Discord thread-read port");
+    const caller = {
+      userId: "linked-user",
+      sourceThreadId: "native:fixture",
+      source: { platform: "native" as const, userId: "owner" },
+    };
+
+    const sent = await port.send(caller, "111", { text: "Synthetic request", mode: "auto" });
+    const interrupted = await port.interrupt(caller, "111", {});
+    expect(sent.isErr() && sent.error._tag).toBe("SurfaceOperationUnsupported");
+    expect(interrupted.isErr() && interrupted.error._tag).toBe("SurfaceOperationUnsupported");
+    expect(port.relaySources?.("111") ?? []).toEqual([]);
+    expect(relayEffects).toEqual([]);
+    const read = await port.read(caller, "111", {
+      view: "messages",
+      limit: 10,
+      maxCharsPerItem: 1000,
+    });
+    expect(read.unwrap().items).toEqual([
+      { id: "1", role: "user", kind: "text", text: "Existing Discord read", truncated: false },
+    ]);
+    await composition.bus.close();
+  });
+
   it("registers Telegram only when its runtime input is present", () => {
     const disabled = createComposition({ githubAppCredentialsAvailable: false });
     const enabled = createComposition({

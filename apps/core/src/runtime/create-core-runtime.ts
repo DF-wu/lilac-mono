@@ -2020,7 +2020,6 @@ export async function createCoreRuntime(
             discordEnabled,
             ...(nativeRuntime ? { nativeDescriptor: nativeRuntime.descriptor } : {}),
             discordQuestionAnswers: adapter,
-            discordMessageRelay: adapter,
             discordRouter: {
               activeRequest: (sessionId) => stopRouter?.activeRequest(sessionId),
               relayAdmission: (relay) =>
