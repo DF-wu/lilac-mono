@@ -254,3 +254,10 @@ packages/utils/tests/openai-compatible-servers.test.ts  # verifies wrapped provi
 
 apps/core/src/agent/rejected-input-media-recovery.ts  # omits broad media-stripping retry that cannot safely identify a rejected attachment
 apps/core/tests/agent/rejected-input-media-recovery.test.ts  # replaces stripping-policy tests with canonical-media preservation at the normal runner entry point
+
+# --- Native hold-to-dictate shortcut
+apps/web/src/keybindings.ts  # adds the unassigned action and strictly reads older v1 bindings without resetting user choices
+apps/web/src/shortcuts.tsx  # leaves hold-to-dictate dispatch to the eligible composer without swallowing unavailable chords
+apps/web/src/components/KeybindingsSettings.tsx  # describes press/release behavior in the existing shortcut recorder
+apps/web/tests/keybindings.test.ts  # covers saved-binding compatibility, strict validation, and modifier-first release
+apps/web/src/design-system/Controls.tsx  # renders the production shortcut settings including hold-to-dictate in the gallery

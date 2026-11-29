@@ -32,6 +32,29 @@ foreground, switching drafts, submitting, read-only state, tab hiding, and unmou
 take; late permission grants and responses cannot insert into a different draft. Cancelling an upload
 cannot guarantee cancellation of work already admitted by the service.
 
+### Hold to dictate
+
+In **Settings → Keybindings** (keyboard shortcuts), select **Hold to dictate**, press your chosen chord, and
+save it. It starts **Unassigned**; configuring ASR alone never enables a microphone shortcut.
+Existing custom and unassigned shortcuts are preserved. For example, `Ctrl+Alt+M` (`Cmd+Option+M`
+on macOS) is unused by Lilac's default bindings and was tested with the synthetic browser fixture.
+This is an example, not a default; choose a combination that works with your browser and OS.
+The settings recorder reports existing shortcut conflicts and browser/editing warnings.
+
+With an editable chat open and dictation configured, hold the assigned chord while speaking.
+Release the main key **or any required modifier** to stop and transcribe once. The result is appended
+to the current editable draft and is never sent automatically. Safe bindings work with the composer
+focused or with normal chat focus; editing shortcuts keep their existing priority. Settings, menus,
+shortcut recording, and assistant selection overlays block dictation shortcuts. The microphone
+button keeps its click-to-start / click-to-stop behavior and shows the assigned shortcut in its tooltip.
+Releasing keys does not stop a take started by clicking the microphone.
+
+Release before microphone permission resolves discards the take, including any late stream.
+Escape, window focus loss, hiding/leaving the page, opening an overlay, changing the binding or ASR
+settings, switching drafts, and losing edit authority cancel a keyboard take rather than uploading it.
+If key release is lost, focus loss or page hiding cancels it; the existing two-minute recording limit
+still applies. Cancellation during an upload cannot retract audio already received by the service.
+
 ### Browser and service setup
 
 - Open Native in a secure context (HTTPS, or browser-trusted localhost) and allow microphone access.

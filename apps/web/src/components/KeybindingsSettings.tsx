@@ -126,6 +126,11 @@ function KeybindingRow({ action, store }: { action: ShortcutAction; store: Keybi
         className="text-xs text-muted-foreground"
         aria-live="polite"
       >
+        {action === "holdToDictate" ? (
+          <p>
+            Hold while speaking; release to transcribe into the draft. Requires dictation setup.
+          </p>
+        ) : null}
         {conflict ? `Already used by ${shortcutLabels[conflict]}. Clear that binding first.` : null}
         {!conflict && recording
           ? "Press Ctrl/Cmd or Alt/Option with a key. Enter saves; Escape cancels."

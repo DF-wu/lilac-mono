@@ -22,8 +22,11 @@ import {
 import { SidebarSearch } from "../components/SidebarSearch";
 import { AgentDiscordLink } from "../components/AgentIdentity";
 import { now, directThreadDemos, Section, Specimen } from "./shared";
+import { KeybindingsSettings } from "../components/KeybindingsSettings";
+import { createKeybindings } from "../keybindings";
 
 export function Controls() {
+  const [keybindings] = useState(createKeybindings);
   const [discordId, setDiscordId] = useState("");
   const [savedDiscordId, setSavedDiscordId] = useState("");
   const [search, setSearch] = useState("");
@@ -220,7 +223,9 @@ export function Controls() {
             <TabsContent value="options">
               Appearance, thread, notification, and access settings.
             </TabsContent>
-            <TabsContent value="keybindings">Keyboard shortcuts.</TabsContent>
+            <TabsContent value="keybindings">
+              <KeybindingsSettings store={keybindings} />
+            </TabsContent>
           </Tabs>
         </Specimen>
       </div>
