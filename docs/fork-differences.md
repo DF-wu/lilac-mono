@@ -27,6 +27,10 @@ The [PR #120 verification record](./pr120-sync-20261126.md) records its pinned r
 decisions. Inherited telemetry defaults to `errors: false` and `usage: false`. Either
 `LILAC_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1` overrides opt-in.
 
+Catalina follows upstream's Core memory watchdog policy. Process RSS of 1500 MiB or higher records a
+warning incident. Core restarts after three consecutive five-second samples with main-isolate
+`heapUsed` at or above 768 MiB. Workers have independent memory watchdogs. See [container diagnostics](./docker-deployment.md#core-memory-diagnostics).
+
 ## Inherited Native Runner and Preview Updates
 
 PR #119 adopts upstream's Rust SSH runner and retires the JavaScript runners and published runner
@@ -68,7 +72,6 @@ notification-only. Deploy Core and web together and review [migration and rollba
 | Catalina identity | The web wordmark and PWA assets use Catalina Mono branding, and repository links point to `DF-wu/catalina-mono` | [Rename and compatibility guide](./catalina-mono.md) | Deployment retains the existing GHCR package, Core configuration names, and runtime identifiers |
 | Container delivery | The build workflow publishes verified `catalina`, `claudia`, and SHA tags, with `latest` pointing to `catalina`; each variant has its own account and home directory, and the image also includes `rsync` | [`build-image.yml`](../.github/workflows/build-image.yml), [`Dockerfile`](../Dockerfile) | Both published variants use UID/GID 3000; host bind mounts must grant that numeric identity access |
 | Upstream maintenance | Every 6 hours, verify clean candidate merges with full CI before updating `main` and publishing images; Git conflicts open a PR with read-only Claude analysis and request `Catalina-df` review | [`sync-upstream.yml`](../.github/workflows/sync-upstream.yml), [configuration](./upstream-sync.md) | CI failures stop the update; humans resolve conflicts and validate integration |
-| Core memory watchdog | Memory health fails at 8 GiB process RSS or 768 MiB main-isolate `heapUsed`. RSS warning incidents start at 3 GiB. The default watchdog restarts Core after three consecutive failed samples | [Container diagnostics](./docker-deployment.md#core-memory-diagnostics), fork PR [#130](https://github.com/DF-wu/lilac-mono/pull/130) | These are compiled thresholds. RSS includes all isolates, while the heap threshold uses Bun's post-GC main-isolate counter |
 | Worker isolate memory telemetry | Thread search, materializer, and summarization workers answer a `BroadcastChannel` probe with their own heap counters. Memory incidents include them under `isolates`. Core logs `runtime.memory.sample` every 10 minutes with RSS, isolate counters, and RSS and main-isolate `heapTotal` peaks sampled every 30 seconds | [Container diagnostics](./docker-deployment.md#core-memory-diagnostics), fork PR [#131](https://github.com/DF-wu/lilac-mono/pull/131) | Each isolate's `heapUsed` reflects its last GC and RSS covers the process. Previously observed workers can be reported as unresponsive after one second |
 
 ## Retained fixes and integration behavior
