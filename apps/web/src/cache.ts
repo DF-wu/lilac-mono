@@ -28,6 +28,8 @@ import {
   type BootstrapReply,
 } from "@stanley2058/lilac-client-protocol";
 
+export const DRAFT_TEXT_LIMIT = 65_536;
+
 export type WebDraft = {
   text: string;
   skillIds: string[];
@@ -108,10 +110,10 @@ const bootstrapRowSchema = z.strictObject({
 const draftRowSchema = z.strictObject({
   key: z.string(),
   scopeKey: z.string(),
-  text: z.string().max(65_536),
+  text: z.string().max(DRAFT_TEXT_LIMIT),
   skillIds: z.array(identitySchema).max(32).default([]),
   commandId: identitySchema.optional(),
-  savedText: z.string().max(65_536).optional(),
+  savedText: z.string().max(DRAFT_TEXT_LIMIT).optional(),
   title: z.string().max(512).optional(),
   modelId: identitySchema.optional(),
   attachmentReferences: z
@@ -751,10 +753,10 @@ export class WebNativeCache implements NativeCache {
    */
   saveDraft(scope: CacheScope, threadId: string, draft: WebDraft): Promise<void> {
     const value: WebDraft = {
-      text: draft.text.slice(0, 65_536),
+      text: draft.text.slice(0, DRAFT_TEXT_LIMIT),
       skillIds: [...new Set(draft.skillIds)].slice(0, 32),
       commandId: draft.commandId,
-      savedText: draft.savedText?.slice(0, 65_536),
+      savedText: draft.savedText?.slice(0, DRAFT_TEXT_LIMIT),
       ...(draft.title === undefined ? {} : { title: draft.title.slice(0, 512) }),
       ...(draft.modelId === undefined ? {} : { modelId: draft.modelId }),
       ...(draft.attachmentReferences?.length

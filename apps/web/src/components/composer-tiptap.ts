@@ -5,7 +5,14 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Heading from "@tiptap/extension-heading";
 import Paragraph from "@tiptap/extension-paragraph";
 import { Fragment, Slice, type Node as DocumentNode, type Schema } from "@tiptap/pm/model";
-import { EditorState, TextSelection, Plugin } from "@tiptap/pm/state";
+import {
+  AllSelection,
+  EditorState,
+  NodeSelection,
+  Selection,
+  TextSelection,
+  Plugin,
+} from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import {
   parseReferenceHref,
@@ -28,6 +35,7 @@ import {
   type ComposerNode,
 } from "./composer-markdown";
 import type { Attachment } from "../types";
+import { DRAFT_TEXT_LIMIT } from "../cache";
 import { skillMentionPattern } from "./skill-mentions";
 import { isWorkflowRunId, splitWorkflowRunIds } from "../workflow-run-id";
 
@@ -87,6 +95,14 @@ export const workflowRunNode = Node.create({
     HTMLAttributes.runId,
   ],
 });
+function composerCitationsFit(doc: DocumentNode, draft?: string): boolean {
+  let containsCitation = false;
+  doc.descendants((node) => {
+    if (node.type.name === "composer_citation") containsCitation = true;
+  });
+  return !containsCitation || citationInputFits(draft ?? writeComposerDocument(doc));
+}
+
 export const citationNode = Node.create({
   name: "composer_citation",
   group: "inline",
@@ -102,14 +118,8 @@ export const citationNode = Node.create({
   ],
   addProseMirrorPlugins: () => [
     new Plugin({
-      filterTransaction: (transaction) => {
-        if (!transaction.docChanged) return true;
-        let containsCitation = false;
-        transaction.doc.descendants((node) => {
-          if (node.type.name === "composer_citation") containsCitation = true;
-        });
-        return !containsCitation || citationInputFits(writeComposerDocument(transaction.doc));
-      },
+      filterTransaction: (transaction) =>
+        !transaction.docChanged || composerCitationsFit(transaction.doc),
     }),
   ],
 });
@@ -566,6 +576,83 @@ export function editorSkillIds(doc: DocumentNode): string[] {
   });
   return [...ids];
 }
+function selectOriginalDraft(doc: DocumentNode, withAttachment: DocumentNode) {
+  const start = Selection.findFrom(doc.resolve(0), 1, true);
+  const end = Selection.findFrom(doc.resolve(doc.content.size), -1, true);
+  if (start && end) {
+    const text = TextSelection.create(withAttachment, start.from, end.to);
+    if (text.content().content.eq(doc.content)) return text;
+  }
+  const block = Selection.atStart(doc);
+  if (block instanceof NodeSelection && block.content().content.eq(doc.content))
+    return NodeSelection.create(withAttachment, block.from);
+}
+
+function pastedAttachmentTransaction(editor: Editor, chip: JSONContent) {
+  const { doc, selection: currentSelection, tr, schema } = editor.state;
+  const blankDraft = doc.childCount === 1 && doc.firstChild?.eq(schema.nodes.paragraph!.create());
+  const selection =
+    currentSelection instanceof AllSelection && blankDraft
+      ? TextSelection.create(doc, 1)
+      : currentSelection;
+  const node = schema.nodeFromJSON(chip);
+  const { $to, to } = selection;
+  const index = $to.index();
+  if (
+    selection instanceof TextSelection &&
+    $to.parent.inlineContent &&
+    $to.parent.canReplaceWith(index, index, node.type)
+  ) {
+    const previous = doc.textBetween(Math.max(0, to - 1), to, "", "x");
+    const space = schema.text(" ");
+    tr.insert(to, [...(/\S/.test(previous) ? [space] : []), node, space]);
+  } else {
+    // Text-only blocks and block selections need a separate paragraph for the inline chip.
+    tr.insert(doc.content.size, schema.nodes.paragraph!.create(null, node));
+  }
+  if (selection instanceof TextSelection) {
+    tr.setSelection(TextSelection.create(tr.doc, selection.anchor, selection.head));
+  }
+  if (selection instanceof AllSelection) {
+    const original = selectOriginalDraft(doc, tr.doc);
+    if (!original) return undefined;
+    tr.setSelection(original);
+  }
+  return tr;
+}
+
+function attachmentChip(key: string, name: string) {
+  return { type: "composer_attachment", attrs: { attachmentKey: key, name } };
+}
+
+export function pasteEditorAttachment(
+  editor: Editor,
+  file: File,
+  attach: () => Attachment | undefined,
+  remove: (key: string) => void,
+): boolean {
+  // Local attachments and uploads use UUID keys, which also count toward the draft limit.
+  const candidate = pastedAttachmentTransaction(
+    editor,
+    attachmentChip(crypto.randomUUID(), file.name),
+  );
+  if (!candidate) return false;
+  const draft = writeComposerDocument(candidate.doc);
+  if (draft.length > DRAFT_TEXT_LIMIT || !composerCitationsFit(candidate.doc, draft)) return false;
+  const attachment = attach();
+  if (!attachment) return false;
+  const transaction = pastedAttachmentTransaction(
+    editor,
+    attachmentChip(attachment.key, (attachment.file ?? attachment.reference).name),
+  );
+  if (transaction && writeComposerDocument(transaction.doc).length <= DRAFT_TEXT_LIMIT) {
+    editor.view.dispatch(transaction);
+    if (editorAttachmentKeys(editor.state.doc).has(attachment.key)) return true;
+  }
+  remove(attachment.key);
+  return false;
+}
+
 export function insertEditorAttachment(
   editor: Editor,
   attachment: Pick<Attachment, "key"> &
@@ -574,17 +661,12 @@ export function insertEditorAttachment(
       | { file?: never; reference: Pick<NonNullable<Attachment["reference"]>, "name"> }
     ),
 ) {
+  const chip = attachmentChip(attachment.key, (attachment.file ?? attachment.reference).name);
   const { from } = editor.state.selection;
   const previous = editor.state.doc.textBetween(Math.max(0, from - 1), from, "", "x");
   editor.commands.insertContent([
     ...(/\S/.test(previous) ? [{ type: "text", text: " " }] : []),
-    {
-      type: "composer_attachment",
-      attrs: {
-        attachmentKey: attachment.key,
-        name: (attachment.file ?? attachment.reference).name,
-      },
-    },
+    chip,
     { type: "text", text: " " },
   ]);
 }

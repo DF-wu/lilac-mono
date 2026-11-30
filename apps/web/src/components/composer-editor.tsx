@@ -78,6 +78,7 @@ import {
   composerText,
   composerCompletionPrefix,
   insertEditorAttachment,
+  pasteEditorAttachment,
   captureEditorPaste,
   Placeholder,
   editorAttachmentKeys,
@@ -327,6 +328,11 @@ export type ComposerEditorHandle = {
   draftText: () => string;
   hasMissingAttachments: () => boolean;
   appendDictation: (text: string) => void;
+  pasteAttachment: (
+    file: File,
+    attach: () => Attachment | undefined,
+    remove: (key: string) => void,
+  ) => boolean;
 };
 export type ComposerEditorProps = {
   ref?: Ref<ComposerEditorHandle>;
@@ -743,6 +749,10 @@ const ComposerEditorInstance = memo(function ComposerEditorInstance(
           return;
         }
         editor.commands.focus("end");
+      },
+      pasteAttachment(file, attach, remove) {
+        if (!editor || current.current.disabled) return false;
+        return pasteEditorAttachment(editor, file, attach, remove);
       },
       hasMissingAttachments: () =>
         !!editor &&

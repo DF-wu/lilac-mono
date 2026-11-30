@@ -11,6 +11,7 @@ import { ChevronRight } from "lucide-react";
 import logo from "../assets/logo.svg";
 import type { Attachment } from "../types";
 import { referencedAttachment } from "../attachment-reference";
+import { draftAttachment, releaseDraftAttachments } from "../draft-thread";
 import type { DisplayCatalog } from "@stanley2058/lilac-client-protocol";
 import { HTML_PREVIEW_BOOTSTRAP_MARKUP } from "@stanley2058/lilac-client-protocol";
 import { SkillCatalogContext } from "../components/skill-mentions";
@@ -20,6 +21,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../componen
 import { Markdown } from "../components/Markdown";
 import { Composer } from "../components/Composer";
 import { DictationSettings } from "../components/DictationSettings";
+import { ComposerSettings } from "../components/ComposerSettings";
 import { createPreferences } from "../preferences";
 import { noop, Section, Specimen } from "./shared";
 import { editorDemoPaths } from "./SettingsDemos";
@@ -127,6 +129,15 @@ export function ComposerSpecimen() {
       <Collapsible>
         <CollapsibleTrigger render={<Button variant="ghost" />}>
           <ChevronRight />
+          Composer settings
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <ComposerSettings preferences={dictationPreferences} />
+        </CollapsibleContent>
+      </Collapsible>
+      <Collapsible>
+        <CollapsibleTrigger render={<Button variant="ghost" />}>
+          <ChevronRight />
           Dictation setup
         </CollapsibleTrigger>
         <CollapsibleContent>
@@ -158,20 +169,26 @@ export function ComposerSpecimen() {
             setAttachments((current) => [...current, ...added]);
             return added;
           }}
-          onRemoveAttachment={(key) =>
-            setAttachments((items) => items.filter((item) => item.key !== key))
-          }
+          onRemoveAttachment={(key) => {
+            releaseDraftAttachments(attachments.filter((item) => item.key === key));
+            setAttachments((items) => items.filter((item) => item.key !== key));
+          }}
           disabled={disabled}
           catalog={composerCatalog}
           skillIds={skillIds}
           onSkills={setSkillIds}
           onCommand={noop}
-          onAttach={noop}
+          onAttach={(files) => {
+            const added = files.map(draftAttachment);
+            setAttachments((current) => [...current, ...added]);
+            return added;
+          }}
           onRetryAttachment={noop}
           active={false}
           canCancel={false}
           onModelChange={noop}
           onSubmit={() => {
+            releaseDraftAttachments(attachments);
             setText("");
             setAttachments([]);
           }}
