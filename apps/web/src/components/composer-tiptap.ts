@@ -5,7 +5,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Heading from "@tiptap/extension-heading";
 import Paragraph from "@tiptap/extension-paragraph";
 import { Fragment, Slice, type Node as DocumentNode, type Schema } from "@tiptap/pm/model";
-import { EditorState, TextSelection, Plugin } from "@tiptap/pm/state";
+import { AllSelection, EditorState, Selection, TextSelection, Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import {
   parseReferenceHref,
@@ -28,6 +28,7 @@ import {
   type ComposerNode,
 } from "./composer-markdown";
 import type { Attachment } from "../types";
+import { DRAFT_TEXT_LIMIT } from "../cache";
 import { skillMentionPattern } from "./skill-mentions";
 import { isWorkflowRunId, splitWorkflowRunIds } from "../workflow-run-id";
 
@@ -87,12 +88,12 @@ export const workflowRunNode = Node.create({
     HTMLAttributes.runId,
   ],
 });
-function composerCitationsFit(doc: DocumentNode): boolean {
+function composerCitationsFit(doc: DocumentNode, draft?: string): boolean {
   let containsCitation = false;
   doc.descendants((node) => {
     if (node.type.name === "composer_citation") containsCitation = true;
   });
-  return !containsCitation || citationInputFits(writeComposerDocument(doc));
+  return !containsCitation || citationInputFits(draft ?? writeComposerDocument(doc));
 }
 
 export const citationNode = Node.create({
@@ -568,6 +569,15 @@ export function editorSkillIds(doc: DocumentNode): string[] {
   });
   return [...ids];
 }
+function selectOriginalDraft(doc: DocumentNode, withAttachment: DocumentNode): Selection {
+  const start = Selection.findFrom(doc.resolve(0), 1, true);
+  const end = Selection.findFrom(doc.resolve(doc.content.size), -1, true);
+  if (start && end) return TextSelection.create(withAttachment, start.from, end.to);
+  const block = Selection.atStart(doc);
+  if (!(block instanceof AllSelection)) return block.getBookmark().resolve(withAttachment);
+  return Selection.near(withAttachment.resolve(doc.content.size));
+}
+
 function pastedAttachmentTransaction(editor: Editor, chip: JSONContent) {
   const { doc, selection, tr, schema } = editor.state;
   const node = schema.nodeFromJSON(chip);
@@ -588,6 +598,7 @@ function pastedAttachmentTransaction(editor: Editor, chip: JSONContent) {
   if (selection instanceof TextSelection) {
     tr.setSelection(TextSelection.create(tr.doc, selection.anchor, selection.head));
   }
+  if (selection instanceof AllSelection) tr.setSelection(selectOriginalDraft(doc, tr.doc));
   return tr;
 }
 
@@ -606,15 +617,18 @@ export function pasteEditorAttachment(
     editor,
     attachmentChip(crypto.randomUUID(), file.name),
   );
-  if (!composerCitationsFit(candidate.doc)) return false;
+  const draft = writeComposerDocument(candidate.doc);
+  if (draft.length > DRAFT_TEXT_LIMIT || !composerCitationsFit(candidate.doc, draft)) return false;
   const attachment = attach();
   if (!attachment) return false;
   const transaction = pastedAttachmentTransaction(
     editor,
     attachmentChip(attachment.key, (attachment.file ?? attachment.reference).name),
   );
-  editor.view.dispatch(transaction);
-  if (editorAttachmentKeys(editor.state.doc).has(attachment.key)) return true;
+  if (writeComposerDocument(transaction.doc).length <= DRAFT_TEXT_LIMIT) {
+    editor.view.dispatch(transaction);
+    if (editorAttachmentKeys(editor.state.doc).has(attachment.key)) return true;
+  }
   remove(attachment.key);
   return false;
 }
