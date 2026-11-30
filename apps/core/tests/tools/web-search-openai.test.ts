@@ -294,6 +294,32 @@ describe("web-search (openai)", () => {
     );
   });
 
+  it.each([429, 200])(
+    "redacts the configured search key from status %i failures",
+    async (status) => {
+      const apiKey = "arbitrary-compatible-fixture-credential";
+      const server = startResponsesServer(() =>
+        json(
+          status === 429
+            ? { error: { message: `Rate limit for ${apiKey}` } }
+            : { status: "incomplete", incomplete_details: { reason: `Limit for ${apiKey}` } },
+          { status },
+        ),
+      );
+      const provider = new OpenAIWebSearchProvider({ apiKey, baseUrl: server.url });
+
+      await expect(
+        provider.search(webSearchInputSchema.parse({ query: "x" })),
+      ).rejects.toMatchObject({
+        status,
+        message:
+          status === 429
+            ? "OpenAI web search failed (429): Rate limit for <redacted>"
+            : "OpenAI web search failed (200): response incomplete (Limit for <redacted>).",
+      });
+    },
+  );
+
   it("rejects completed responses when every hosted search explicitly failed", async () => {
     const server = startResponsesServer(() =>
       json(completedResponse({ output: [{ type: "web_search_call", status: "failed" }] })),

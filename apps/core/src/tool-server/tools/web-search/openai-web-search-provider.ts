@@ -6,6 +6,7 @@ import {
 import { Result, TaggedError, type Result as ResultType } from "better-result";
 import { z } from "zod";
 
+import { redactLiteralSecrets } from "../../../tools/bash-literal-redactor";
 import { normalizeBaseUrl } from "./shared";
 import type { WebSearchInput, WebSearchProvider, WebSearchResult } from "./types";
 
@@ -145,11 +146,14 @@ export function decodeOpenAIWebSearchResponse(
 
 function adaptOpenAIWebSearchResultToHost<TValue>(
   result: ResultType<TValue, OpenAIWebSearchFailure>,
+  literalSecrets: readonly string[] = [],
 ): TValue {
   return result.match({
     ok: (value) => () => value,
     err: (error) => () => {
-      throw Object.assign(new Error(error.message), { status: error.status });
+      throw Object.assign(new Error(redactLiteralSecrets(error.message, literalSecrets)), {
+        status: error.status,
+      });
     },
   })();
 }
@@ -421,6 +425,7 @@ export class OpenAIWebSearchProvider implements WebSearchProvider {
             }),
         )
         .andThen((value) => decodeOpenAIWebSearchOutcome(response, value, input.maxResults)),
+      [apiKey],
     );
   }
 }

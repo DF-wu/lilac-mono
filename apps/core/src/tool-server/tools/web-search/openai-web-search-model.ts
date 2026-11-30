@@ -1,10 +1,14 @@
-import { DEFAULT_OPENAI_WEB_SEARCH_MODEL_SPEC } from "@stanley2058/lilac-utils/core-config/openai-web-search";
-import { Result, TaggedError, type Result as ResultType } from "better-result";
-
+import { createHash } from "node:crypto";
+import {
+  DEFAULT_OPENAI_WEB_SEARCH_MODEL_SPEC,
+  type OpenAIWebSearchConfig,
+} from "@stanley2058/lilac-utils/core-config/openai-web-search";
 import {
   selectOpenAICompatibleServer,
   type OpenAICompatibleServers,
 } from "@stanley2058/lilac-utils/openai-compatible-servers";
+import { formatTaggedErrorForLog } from "@stanley2058/lilac-utils/tagged-error-log";
+import { Result, TaggedError, type Result as ResultType } from "better-result";
 
 /**
  * Resolves `tools.web.openai.model` to the endpoint that runs the hosted
@@ -126,4 +130,33 @@ export function resolveOpenAIWebSearchModel(input: {
     apiKey: compatible.apiKey,
     baseUrl: compatible.baseUrl,
   });
+}
+
+export function prepareOpenAIWebSearchProvider(input: {
+  readonly requested: boolean;
+  readonly policy?: OpenAIWebSearchConfig;
+  readonly environment: OpenAIWebSearchModelEnvironment;
+  readonly openAICompatibleServers?: OpenAICompatibleServers;
+}) {
+  const disabled = { apiKey: undefined };
+  if (!input.requested) return { config: disabled, cacheKey: null, error: null };
+
+  const resolved = resolveOpenAIWebSearchModel({
+    model: input.policy?.model,
+    environment: input.environment,
+    openAICompatibleServers: input.openAICompatibleServers,
+  });
+  if (resolved.isErr()) {
+    const error = formatTaggedErrorForLog(resolved.error);
+    return { config: disabled, cacheKey: { error }, error };
+  }
+
+  const { apiKey, baseUrl, modelId, spec } = resolved.value;
+  const searchContextSize = input.policy?.searchContextSize;
+  const keyFingerprint = apiKey ? createHash("sha256").update(apiKey).digest("hex") : null;
+  return {
+    config: { apiKey, baseUrl, model: modelId, searchContextSize },
+    cacheKey: { baseUrl, modelId, spec, searchContextSize, keyFingerprint },
+    error: null,
+  };
 }

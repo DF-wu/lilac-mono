@@ -4,7 +4,7 @@ Language: [`English (primary / canonical)`](./fork-differences.md) · [`Traditio
 
 This document describes the current differences between [Catalina Mono](https://github.com/DF-wu/catalina-mono) and upstream [Lilac Mono](https://github.com/stanley2058/lilac-mono).
 
-This sync integrates upstream [`2857d307`](https://github.com/stanley2058/lilac-mono/commit/2857d3076fee6561e86e94b97d78173715f0af61), preserving fork main `4ea32098`, including the fork-integration consolidation and MP4 dictation updates. Named OpenAI-compatible servers and worker memory watchdogs are inherited upstream. The fork applies its tool-image view to both legacy and named chat endpoints and reuses named selection for Responses search. The broad attachment-removal retry is intentionally omitted: ambiguous provider rejections must not remove unrelated evidence or rewrite canonical history.
+The November 30, 2026 inventory compares Catalina [`7106f5d0`](https://github.com/DF-wu/catalina-mono/commit/7106f5d0) with Lilac [`3098c944`](https://github.com/stanley2058/lilac-mono/commit/3098c944), already included through [sync #140](https://github.com/DF-wu/catalina-mono/pull/140). [Issue #141](https://github.com/DF-wu/catalina-mono/issues/141) records the feature owners, source evidence, and open maintenance decisions. [PR #133](https://github.com/DF-wu/catalina-mono/pull/133) completed the preceding consolidation.
 
 The [November 11 integration inventory](./fork-integration-20261111/README.md) records the earlier PR #101 baseline, F01–F23 dispositions, source ownership and offline migration support.
 
@@ -15,11 +15,13 @@ The [2026-10-22 maintenance review](./fork-review-2026-10-22.md) records which e
 necessary, the integration defects corrected against its baseline, and the retired watchdog patch.
 The [PR #95 integration report](./fork-integration-pr95.md) records the later v3 migration and validation.
 
-## Inherited configuration and telemetry
+## Inherited configuration, media, and Native updates
 
 PR #127 includes upstream structured Core and MCP settings and guided MCP OAuth setup. The fork's
 Telegram and OpenAI search settings still use the versioned Core configuration schema and remain
 available in the YAML editor. See [Core configuration](./core-config.md).
+
+[Sync #132](https://github.com/DF-wu/catalina-mono/pull/132) brought named OpenAI-compatible servers and per-worker memory watchdogs. The fork shares named endpoint selection with Responses search and applies its tool-image view on both legacy and named chat endpoints. [Sync #136](https://github.com/DF-wu/catalina-mono/pull/136) brought the updated model-view capability handling, including preservation of media when model capabilities are unknown. [Sync #140](https://github.com/DF-wu/catalina-mono/pull/140) brought subagent access to resources from the parent Native thread and the iOS composer caret redraw. Catalina separately retains its draft selection handling and cross-surface authority policy.
 
 The [PR #120 verification record](./pr120-sync-20261126.md) records its pinned refs and conflict
 decisions. Inherited telemetry defaults to `errors: false` and `usage: false`. Either
@@ -36,10 +38,6 @@ HTML previews capture the single named file using the writing run's file access.
 inlined before capture; the built-in visualize helper supports this. See [native previews](./native-surface.md#rich-content-and-previews).
 Discord read-only thread control, subagent conversation context, web connection recovery and the updated
 Result rules are also inherited upstream capabilities, rather than fork-only features.
-
-The sync preserves Telegram, OpenAI search, origin-session authority, S3 checks and the fork's container
-variants. Optional review suggestions that change existing policy or do not affect sync compatibility
-remain deferred; this integration does not introduce a new denied-symlink metadata policy.
 
 ## Inherited Native Chat and Heartbeat Updates
 
@@ -67,6 +65,7 @@ notification-only. Deploy Core and web together and review [migration and rollba
 | Protected current-input compaction | Core validates the active input boundary before threshold checks, skips soft compaction without older history, and preserves current input verbatim when summarizing older history. Callers without a protected boundary retain upstream active-request compaction | `packages/agent/auto-compaction.ts`, `apps/core/src/surface/bridge/bus-agent-runner.ts`, fork PR [#82](https://github.com/DF-wu/lilac-mono/pull/82) | Real overflow still follows the existing recovery/failure path; skipping the soft trigger does not guarantee the next request fits |
 | Compatible-provider tool calls | When a compatible provider returns a nonstandard finish reason such as `other`, parsed local tool calls are still executed and their results preserved | Commit [`1c58e532`](https://github.com/DF-wu/lilac-mono/commit/1c58e532201ee51782c98c1d8b16086f6bf45c34) | Trusts only local tool calls that passed the parser; arbitrary provider text is not treated as a tool invocation |
 | Compatible-provider tool images | For legacy and named compatible chat endpoints, moves image parts from tool results into a labeled user image message after the complete parallel tool-result group, so generic Chat Completions receives vision input instead of serialized image data | `packages/utils/openai-compatible-tool-images.ts`, `packages/utils/tests/openai-compatible-tool-images.test.ts` | Provider-view transformation only; canonical history stays intact. Requires an endpoint and model that accept user image inputs; official OpenAI Responses paths do not use this shim |
+| Catalina identity | The web wordmark and PWA assets use Catalina Mono branding, and repository links point to `DF-wu/catalina-mono` | [Rename and compatibility guide](./catalina-mono.md) | Deployment retains the existing GHCR package, Core configuration names, and runtime identifiers |
 | Container delivery | The build workflow publishes verified `catalina`, `claudia`, and SHA tags, with `latest` pointing to `catalina`; each variant has its own account and home directory, and the image also includes `rsync` | [`build-image.yml`](../.github/workflows/build-image.yml), [`Dockerfile`](../Dockerfile) | Both published variants use UID/GID 3000; host bind mounts must grant that numeric identity access |
 | Upstream maintenance | Every 6 hours, verify clean candidate merges with full CI before updating `main` and publishing images; Git conflicts open a PR with read-only Claude analysis and request `Catalina-df` review | [`sync-upstream.yml`](../.github/workflows/sync-upstream.yml), [configuration](./upstream-sync.md) | CI failures stop the update; humans resolve conflicts and validate integration |
 | Core memory watchdog | Memory health fails at 8 GiB process RSS or 768 MiB main-isolate `heapUsed`. RSS warning incidents start at 3 GiB. The default watchdog restarts Core after three consecutive failed samples | [Container diagnostics](./docker-deployment.md#core-memory-diagnostics), fork PR [#130](https://github.com/DF-wu/lilac-mono/pull/130) | These are compiled thresholds. RSS includes all isolates, while the heap threshold uses Bun's post-GC main-isolate counter |
@@ -80,6 +79,7 @@ notification-only. Deploy Core and web together and review [migration and rollba
 | HEIF model input | Converts verified HEIC/HEIF attachments to bounded JPEGs for model input and conversation summaries. Originals stored as resources remain available through the resource tools | [Attachment handling](./native-surface.md#heif-attachments), fork [#126](https://github.com/DF-wu/lilac-mono/pull/126), `apps/core/src/resource/heif-model-image.ts` |
 | Native browser cache | Uses transaction-derived IndexedDB recency for thread eviction across tabs and clock ties | `apps/web/src/cache.ts` and `apps/web/tests/cache.test.ts`, fork [#114](https://github.com/DF-wu/lilac-mono/pull/114) |
 | Origin-session authority | Preserves the request initiator's session for scoped surface actions and restricted tool calls | `request-control-authority.ts`, [PR #101 runtime inventory](./fork-integration-20261111/runtime.md) |
+| Subagent retry and late controls | Retries recover the same durably accepted child run identity. Keyed follow-ups deduplicate retries, and eligible missed automatic steers can be delivered as follow-ups | `workflow-subagent-dispatcher.ts`, `subagent-follow-up.ts`, `orchestrate.ts`, `workflow-subagent-convergence.test.ts` |
 | Redis subscription cleanup | Concurrent cleanup shares the same operation, with retry after a failed cleanup | `packages/event-bus/redis-streams-bus.ts` and `packages/event-bus/tests/redis-streams-bus.test.ts` |
 | GitHub review replacement | Retains unfinished interrupts after durable replacement-prompt publication so redelivery can retry them | `apps/core/src/github/github-state.ts` and `apps/core/tests/github/github-webhook-durable-delivery.test.ts` |
 | SSH output drain and filesystem parity | Bounds output drain when an SSH ControlMaster holds streams open after termination. Keeps remote working-directory and glob handling aligned with local operations | [Remote runner](../DEVELOPMENT.md#remote-runner), fork [#118](https://github.com/DF-wu/lilac-mono/pull/118) and [#119](https://github.com/DF-wu/lilac-mono/pull/119) |
@@ -158,7 +158,7 @@ For deployment, also read [`docker-deployment.md`](./docker-deployment.md) and [
 
 ## Fork Code Layout
 
-The fork keeps behavior in fork-owned modules and touches upstream files only at thin seams: imports, one-line registrations, closed-union members, and re-exports. Anything that needs more than that is either contributed upstream or isolated behind a fork-owned entry point.
+Prefer fork-owned modules and small shared entry points for registration and composition. The footprint also covers shared paths that implement different Catalina behavior or carry its regression tests.
 
 | Feature | Fork-owned modules | Upstream seams |
 | --- | --- | --- |
@@ -166,7 +166,7 @@ The fork keeps behavior in fork-owned modules and touches upstream files only at
 | Native conversation recording | `apps/core/src/surface/native/discord-mirror*.ts` owns observation, webhook delivery, child-thread routing, and attachment selection | Native runtime installs the recorder. `NativeStore` owns committed display events and durable child reservations |
 | HEIF model input | `apps/core/src/resource/heif-model-image.ts` owns bounded conversion | Resource service, stored-message materialization, and conversation-summary hydration keep original bytes available and supply the model view |
 | Native browser cache | `apps/web/src/cache.ts` and its tests | The existing IndexedDB write transaction controls recency and eviction |
-| Telegram surface | `apps/core/src/surface/telegram/` (adapter, ingress, output, store, protocol, and the router split into `telegram-request-router.ts`, `telegram-request-router-composition.ts`, and `telegram-request-router-publish.ts`; the router mirrors the upstream Discord router and imports the shared helpers under `surface/discord/discord-request-router/` unchanged, see [`telegram-feature-parity.md`](./telegram-feature-parity.md)). `telegram-surface-runtime.ts` owns startup adapter resolution, descriptor initialization/supervision, config hot-reload, and workflow target authorization; `TelegramAdapter` separates initialization from ingress startup | `runtime/create-core-runtime.ts` (startup adapter resolution, the runtime descriptor input, Telegram initialization/ingress ordering, config hot-reload, and the workflow target authorizer), `runtime/compose-builtin-surface-runtimes.ts` (one descriptor entry), the closed platform unions in `surface/types.ts`, `builtin-surface-protocols.ts`, `bridge/request-ids.ts`, the attachment-resolver capability in `surface/adapter.ts`, platform-aware composition and relay refs under `surface/bridge/`, Telegram platform filters in `transcript/transcript-store.ts` and the legacy snapshot decoders, and, under `workflow/`, the domain types, engine, waits, operation policy, progress projector and view, trigger scheduler, and durable store (Telegram targets, `waitForReply`, progress cards, and target revalidation) |
+| Telegram surface | `apps/core/src/surface/telegram/` (adapter, ingress, output, store, protocol, and the router split into `telegram-request-router.ts`, `telegram-request-router-composition.ts`, and `telegram-request-router-publish.ts`; the router uses shared helpers under `surface/discord/discord-request-router/` and the shared `formatSurfaceMetadataLine` serializer, see [`telegram-feature-parity.md`](./telegram-feature-parity.md)). `telegram-surface-runtime.ts` owns startup adapter resolution, descriptor initialization/supervision, config hot-reload, and workflow target authorization; `TelegramAdapter` separates initialization from ingress startup | `runtime/create-core-runtime.ts` (startup adapter resolution, the runtime descriptor input, Telegram initialization/ingress ordering, config hot-reload, and the workflow target authorizer), `runtime/compose-builtin-surface-runtimes.ts` (one descriptor entry), the closed platform unions in `surface/types.ts`, `builtin-surface-protocols.ts`, `bridge/request-ids.ts`, the attachment-resolver capability in `surface/adapter.ts`, platform-aware composition and relay refs under `surface/bridge/`, Telegram platform filters in `transcript/transcript-store.ts` and the legacy snapshot decoders, and, under `workflow/`, the domain types, engine, waits, operation policy, progress projector and view, trigger scheduler, and durable store (Telegram targets, `waitForReply`, progress cards, and target revalidation) |
 | Telegram conversation memory | `apps/core/src/surface/telegram/telegram-conversation-source.ts` (SQL views over `telegram-surface.db`, projection decoders, attachment metadata) and the `telegramConversationMemoryInput` / `hydrateTelegramConversationAttachments` helpers in `telegram-surface-runtime.ts` | `conversation/thread-store.ts` (a third source branch, `telegram_thread` kind, allowlist clause), `thread-service.ts` (surface labels and allowlist checks), the summarization worker, its protocol, and `thread-worker.ts`, the search worker and its protocol (Telegram source paths, filters, allowlists, hit kinds, and source revision checks), `runtime/create-core-runtime.ts` (attaches the source, hydrates Telegram refs, passes the worker paths, and adds `surface.telegram.botName` to the thread store's main-agent user names), `bus-agent-runner.ts` (recall surface label), `tool-server/tools/conversation-thread.ts` (enum), `packages/utils/prompt-templates/TOOLS.md` (Telegram `t.me` links) |
 | Telegram configuration | `packages/utils/core-config/telegram-surface.ts` (type, defaults, v2 schema) and `telegram-runtime.ts` (token and database-path helpers) | `core-config/types.ts`, `v1.ts`, `v2.ts` (one field each) and `core-config.ts` re-exports |
 | OpenAI search configuration | `packages/utils/core-config/openai-web-search.ts` (v2 provider extension, tuning schema, and inferred type) | `core-config/types.ts` and `v2.ts` import the fork definitions; the editor-schema generator derives legacy singular aliases from the same provider items as the selected version |
@@ -190,15 +190,15 @@ The fork keeps behavior in fork-owned modules and touches upstream files only at
 
 | Prefix | Use | Lifetime |
 | --- | --- | --- |
-| `chore/sync-upstream-<run-id>-<attempt>` | Clean upstream merge candidate verified before updating `main` | Deleted after successful update/publication dispatch; retained on failure |
-| `automation/sync-upstream` | Upstream conflict PR for human resolution and review | Deleted after the PR merges |
+| `chore/sync-upstream-<run-id>-<attempt>` | Clean upstream merge candidate verified before updating `main` | Deleted after `main` fast-forwards and before image publication. Retained if CI fails or `main` moves |
+| `automation/sync-upstream` | Upstream conflict PR for human resolution and review | A later conflict run reclaims the branch when no review PR is open and its tip is already included in the baseline |
 | `feat/`, `fix/`, `refactor/`, `docs/`, `test/` | One change each, named after the change (`feat/telegram-forum-topics`) | Deleted after the PR merges |
 | `archive/<old-branch>` (tag, not branch) | Retired work whose commits are not in `main` but may be worth reading later | Permanent; never checked out for new work |
 
 Rules:
 
 - No `backup/`, `dep/`, `pr/`, or `review-*` branches. A pre-rebase safety point is a tag or a stash, and a branch that was opened as a pull request against upstream is deleted once upstream accepts or declines it.
-- Delete a branch as soon as its PR merges; `git branch --merged origin/main` and `git cherry origin/main <branch>` decide whether anything unmerged remains.
+- Delete manually managed topic branches after merge. Use `git branch --merged origin/main` and `git cherry origin/main <branch>` to check for unmerged work. See [upstream synchronization](./upstream-sync.md) for the automated branch lifecycle.
 - Worktrees follow the same rule: one per active branch, removed with the branch.
 - Cleanup on 2026-09-26 archived 22 branches (one of them an uncommitted worktree) as `archive/*` tags and deleted 79 local and remote branches; only `main` remained.
 

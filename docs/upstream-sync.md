@@ -22,8 +22,8 @@ The job identifies the fork by GitHub repository ID. See the [repository rename 
    create a PR, invoke Claude, or repair anything automatically.
 3. **Publish:** after CI succeeds, verify that remote `main` still equals the
    pinned baseline. Fast-forward `main` to the verified candidate with an
-   ordinary push, call the reusable `build-image.yml` with that exact verified SHA, and delete this run's
-   candidate branch. If `main` moved, stop and retain the candidate for a later
+   ordinary push and delete this run's candidate branch. The publication job then calls the
+   reusable `build-image.yml` with the same verified SHA. If `main` moved, stop and retain the candidate for a later
    run to re-evaluate. Branch rules still apply to this push.
 4. **Git conflict:** write original upstream commits to
    `automation/sync-upstream` with `SYNC_UPSTREAM_TOKEN` and open one PR

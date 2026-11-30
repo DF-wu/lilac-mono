@@ -37,7 +37,6 @@ apps/core/src/surface/adapter.ts  # adds the optional attachment-resolver capabi
 apps/core/src/surface/bridge/bus-agent-runner.ts  # Telegram recall and authority; retains capability-only media views without ambiguous provider-rejection stripping
 apps/core/src/surface/bridge/bus-agent-runner/auto-inject-thread-search.ts  # F01–F08/F14/F15: Surface registration/origin/resource seams on current upstream shared owners
 apps/core/src/surface/bridge/request-composition/attachments.ts  # resolves Telegram attachment refs during composition
-apps/core/src/surface/bridge/request-composition/normalization.ts  # platform-aware routed-surface normalization
 apps/core/src/surface/bridge/request-ids.ts  # telegram:<session>:<message> request-id form
 apps/core/src/surface/bridge/subscribe-from-bus.ts  # platform-generic relay refs
 apps/core/src/surface/builtin-surface-protocols.ts  # registers telegramSurfaceProtocol in the closed catalog
