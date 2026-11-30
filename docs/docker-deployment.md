@@ -49,11 +49,12 @@ docker compose logs -f lilac
 
 ## Core memory diagnostics
 
-Core starts a warning incident when process RSS reaches 3 GiB. The `process.memory` check fails at
-8 GiB process RSS or 768 MiB main-isolate `heapUsed`. The default watchdog restarts Core after three
-consecutive failed samples. Bun's `external` counter overlaps with `heapUsed` and is reported
-separately. Source Compose defaults to a `4g` container limit, so the container can hit its own
-limit before Core reaches the 8 GiB RSS threshold.
+Process RSS of 1500 MiB or higher triggers a warning and records a memory incident. RSS alone
+leaves the `process.memory` check healthy and preserves readiness. The check fails when the main
+isolate's `heapUsed` reaches 768 MiB. By default, the watchdog restarts Core after three consecutive
+failed samples taken five seconds apart. Workers have independent memory watchdogs. Bun's
+`external` counter overlaps with `heapUsed` and is reported separately. Source Compose defaults
+to a `4g` memory limit for the whole container.
 
 Core logs `runtime.memory.sample` every ten minutes. It includes process-wide RSS, its main-isolate
 counters, responses from the thread search, materializer, and summarization workers, and RSS and

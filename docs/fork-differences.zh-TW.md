@@ -22,6 +22,10 @@ PR #127 納入上游的 Core 與 MCP 設定表單，以及引導式 MCP OAuth �
 
 [PR #120 驗證紀錄](./pr120-sync-20261126.md) 保存當時的提交與衝突處理。繼承的遙測預設為 `errors: false` 與 `usage: false`。設定 `LILAC_TELEMETRY_DISABLED=1` 或 `DO_NOT_TRACK=1` 均可覆蓋啟用設定。
 
+Catalina 採用上游的 Core 記憶體 watchdog 政策。行程 RSS 達 1500 MiB 時會記錄警告事件。主 isolate 的
+`heapUsed` 連續三次達 768 MiB 時會重啟 Core，取樣間隔為五秒。各 worker 有獨立的記憶體
+watchdog。詳見[容器診斷](./docker-deployment.md#core-memory-diagnostics)。
+
 ## 繼承的原生 Runner 與預覽更新
 
 PR #119 採用上游的 Rust SSH runner，移除 JavaScript runners 與原本發布的 runner package。
@@ -61,7 +65,6 @@ skill 遷移未完成事項。Native 工具送訊息預設排隊投遞，不啟�
 | Catalina 品牌 | 網頁字標與 PWA 圖示採用 Catalina Mono，儲存庫連結使用 `DF-wu/catalina-mono` | [更名與相容性說明](./catalina-mono.md) | 部署沿用既有 GHCR package、Core 設定名稱與 runtime 識別字 |
 | Container delivery | Build workflow 發布經驗證的 `catalina`、`claudia` 與 SHA tags，`latest` 指向 `catalina`；每個 variant 都有各自的帳號與 home directory，image 另加入 `rsync` | [`build-image.yml`](../.github/workflows/build-image.yml)、[`Dockerfile`](../Dockerfile) | 兩個發布 variant 都使用 UID/GID 3000；host bind mounts 必須允許該數字身分存取 |
 | Upstream maintenance | 每 6 小時檢查 upstream；乾淨候選合併通過完整 CI 後更新 `main` 並發布映像；Git 衝突開 PR，由 Claude 唯讀分析並要求 `Catalina-df` review | [`sync-upstream.yml`](../.github/workflows/sync-upstream.yml)、[設定說明](./upstream-sync.md) | CI 失敗停止更新；衝突解決與整合驗證由人工負責 |
-| Core memory watchdog | 行程 RSS 達 8 GiB，或主 isolate 的 `heapUsed` 達 768 MiB，記憶體健康檢查即失敗。RSS 達 3 GiB 開始記錄警告事件。預設 watchdog 連續三次取樣失敗後重啟 Core | [容器診斷](./docker-deployment.md#core-memory-diagnostics)、fork PR [#130](https://github.com/DF-wu/lilac-mono/pull/130) | 門檻由程式定義。RSS 涵蓋整個行程，heap 門檻使用 Bun 主 isolate 上次 GC 後的計數 |
 | Worker isolate 記憶體診斷 | Thread search、materializer 與 summarization workers 透過 `BroadcastChannel` 回報各自的 heap 計數。記憶體事件在 `isolates` 下顯示這些數值。Core 每 10 分鐘記錄一筆 `runtime.memory.sample`，包含 RSS、isolate 計數，以及每 30 秒取樣的 RSS 與主 isolate `heapTotal` 高點 | [容器診斷](./docker-deployment.md#core-memory-diagnostics)、fork PR [#131](https://github.com/DF-wu/lilac-mono/pull/131) | 各 isolate 的 `heapUsed` 為上次 GC 後的值，RSS 涵蓋整個行程。曾回報的 worker 超過一秒未回應時可能列為未回應 |
 
 ## 保留的修正與整合行為

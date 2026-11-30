@@ -222,7 +222,6 @@ describe("tool server health state", () => {
       const onUnhealthy = mock(() => undefined);
       const health = createToolServerHealthState({
         logger,
-        watchdogFailureThreshold: 2,
         runtimeDiagnosticSampler: () => RUNTIME_SAMPLE,
         onUnhealthy,
       });
@@ -255,10 +254,10 @@ describe("tool server health state", () => {
 
     it("warns without restarting while only rss is elevated, then recovers", async () => {
       const { health, onUnhealthy, warnings } = createWatchedHealth();
-      setMemory({ rss: 2900, heapUsed: 170, external: 40 });
+      setMemory({ rss: 1499, heapUsed: 170, external: 40 });
       await health.runWatchdog();
       expect(warnings()).toEqual([]);
-      setMemory({ rss: 3072, heapUsed: 170, external: 40 });
+      setMemory({ rss: 1500, heapUsed: 170, external: 40 });
       await health.runWatchdog();
       await health.runWatchdog();
       await health.runWatchdog();
@@ -266,7 +265,10 @@ describe("tool server health state", () => {
       expect(onUnhealthy).not.toHaveBeenCalled();
       expect(warnings()).toEqual(["process rss exceeded warning level"]);
       const active = await health.getSnapshot();
-      expect(active.info.process.lastMemoryIncident?.status).toBe("active");
+      expect(active.info.process.lastMemoryIncident).toMatchObject({
+        status: "active",
+        entry: { memory: { rss: 1500 * MiB }, runtime: RUNTIME_SAMPLE },
+      });
 
       setMemory({ rss: 900, heapUsed: 170, external: 40 });
       await health.runWatchdog();
@@ -293,55 +295,36 @@ describe("tool server health state", () => {
         reason: `main isolate memory ${768 * MiB} exceeded limit ${768 * MiB}`,
       });
       await health.runWatchdog();
+      await health.runWatchdog();
       expect(onUnhealthy).not.toHaveBeenCalled();
       await health.runWatchdog();
       expect(onUnhealthy).toHaveBeenCalledTimes(1);
       expect(warnings()).toEqual(["process memory exceeded watchdog limit"]);
     });
 
-    it("restarts at the rss ceiling even when the main isolate is small", async () => {
-      const { health, onUnhealthy } = createWatchedHealth();
-      setMemory({ rss: 8191, heapUsed: 170, external: 40 });
-      expect((await memoryCheck(health))?.ok).toBe(true);
-      setMemory({ rss: 8192, heapUsed: 170, external: 40 });
-      expect(await memoryCheck(health)).toMatchObject({
-        ok: false,
-        reason: `rss ${8192 * MiB} exceeded limit ${8192 * MiB}`,
-      });
-      await health.runWatchdog();
-      expect(onUnhealthy).not.toHaveBeenCalled();
-      await health.runWatchdog();
-      expect(onUnhealthy).toHaveBeenCalledTimes(1);
-    });
+    it("does not restart on high process rss when the main isolate is under its limit", async () => {
+      const { health, onUnhealthy, warnings } = createWatchedHealth();
+      health.markInitialized(true);
+      health.markListening(true);
+      setMemory({ rss: 8192, heapUsed: 322, external: 40 });
 
-    it("exits on the third consecutive sample at the rss ceiling by default", async () => {
-      const logger = createLogger({ module: "health-state-test" });
-      spyOn(logger, "warn").mockImplementation(() => undefined);
-      const onUnhealthy = mock(() => undefined);
-      const health = createToolServerHealthState({
-        logger,
-        runtimeDiagnosticSampler: () => RUNTIME_SAMPLE,
-        onUnhealthy,
-      });
-      setMemory({ rss: 8191, heapUsed: 170, external: 40 });
-      await health.runWatchdog();
-      await health.runWatchdog();
-      await health.runWatchdog();
-      expect(onUnhealthy).not.toHaveBeenCalled();
+      const snapshot = await health.getSnapshot();
+      expect(snapshot.checks.find((check) => check.name === "process.memory")?.ok).toBe(true);
+      expect(snapshot.ready).toBe(true);
 
-      setMemory({ rss: 8192, heapUsed: 170, external: 40 });
+      await health.runWatchdog();
       await health.runWatchdog();
       await health.runWatchdog();
       expect(onUnhealthy).not.toHaveBeenCalled();
-      await health.runWatchdog();
-      expect(onUnhealthy).toHaveBeenCalledTimes(1);
+      expect(warnings()).toEqual(["process rss exceeded warning level"]);
     });
 
     it("logs the limit when an rss warning escalates into a failure", async () => {
       const { health, onUnhealthy, warnings } = createWatchedHealth();
-      setMemory({ rss: 3200, heapUsed: 170, external: 40 });
+      setMemory({ rss: 1600, heapUsed: 170, external: 40 });
       await health.runWatchdog();
-      setMemory({ rss: 3200, heapUsed: 800, external: 40 });
+      setMemory({ rss: 1600, heapUsed: 800, external: 40 });
+      await health.runWatchdog();
       await health.runWatchdog();
       await health.runWatchdog();
 
