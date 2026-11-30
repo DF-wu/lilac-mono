@@ -589,7 +589,12 @@ function selectOriginalDraft(doc: DocumentNode, withAttachment: DocumentNode) {
 }
 
 function pastedAttachmentTransaction(editor: Editor, chip: JSONContent) {
-  const { doc, selection, tr, schema } = editor.state;
+  const { doc, selection: currentSelection, tr, schema } = editor.state;
+  const blankDraft = doc.childCount === 1 && doc.firstChild?.eq(schema.nodes.paragraph!.create());
+  const selection =
+    currentSelection instanceof AllSelection && blankDraft
+      ? TextSelection.create(doc, 1)
+      : currentSelection;
   const node = schema.nodeFromJSON(chip);
   const { $to, to } = selection;
   const index = $to.index();

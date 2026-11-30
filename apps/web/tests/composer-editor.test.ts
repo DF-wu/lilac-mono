@@ -617,6 +617,23 @@ it("preserves existing draft text and non-collapsed selection when inserting a p
   selectAll.destroy();
 });
 
+it("pastes an oversized attachment once after Select All in a blank draft, like a caret paste", () => {
+  const caret = headlessEditor();
+  const selected = headlessEditor();
+  caret.commands.setTextSelection(1);
+  selected.view.dispatch(selected.state.tr.setSelection(new AllSelection(selected.state.doc)));
+  const file = new File(["x".repeat(65_636)], "pasted-text.txt");
+
+  pasteTextAttachment(caret, "paste", file);
+  pasteTextAttachment(selected, "paste", file);
+
+  expect(selected.state.doc.toJSON()).toEqual(caret.state.doc.toJSON());
+  expect(selected.state.selection.toJSON()).toEqual(caret.state.selection.toJSON());
+  expect(count(selected.state.doc, "composer_attachment")).toBe(1);
+  caret.destroy();
+  selected.destroy();
+});
+
 it.each(["caret", "backward range", "all"] as const)(
   "preserves code blocks and the %s selection when pasting an attachment",
   (kind) => {
