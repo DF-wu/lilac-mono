@@ -486,10 +486,12 @@ export const Composer = memo(function Composer(props: ComposerProps) {
       preferences?.getState().pasteThreshold,
     );
     if (!textFile) return;
-    const added = props.onAttach([textFile], true);
-    if (!added?.length) return;
-    event.preventDefault();
-    input.current?.insertAttachment(added[0]!, { preserveSelection: true });
+    const attached = input.current?.pasteAttachment(
+      textFile,
+      () => props.onAttach([textFile], true)?.[0],
+      props.onRemoveAttachment,
+    );
+    if (attached) event.preventDefault();
   }
   function drop(event: DragEvent) {
     if (!hasFileDrag(event.dataTransfer)) return;

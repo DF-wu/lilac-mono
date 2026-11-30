@@ -87,6 +87,14 @@ export const workflowRunNode = Node.create({
     HTMLAttributes.runId,
   ],
 });
+function composerCitationsFit(doc: DocumentNode): boolean {
+  let containsCitation = false;
+  doc.descendants((node) => {
+    if (node.type.name === "composer_citation") containsCitation = true;
+  });
+  return !containsCitation || citationInputFits(writeComposerDocument(doc));
+}
+
 export const citationNode = Node.create({
   name: "composer_citation",
   group: "inline",
@@ -102,14 +110,8 @@ export const citationNode = Node.create({
   ],
   addProseMirrorPlugins: () => [
     new Plugin({
-      filterTransaction: (transaction) => {
-        if (!transaction.docChanged) return true;
-        let containsCitation = false;
-        transaction.doc.descendants((node) => {
-          if (node.type.name === "composer_citation") containsCitation = true;
-        });
-        return !containsCitation || citationInputFits(writeComposerDocument(transaction.doc));
-      },
+      filterTransaction: (transaction) =>
+        !transaction.docChanged || composerCitationsFit(transaction.doc),
     }),
   ],
 });
@@ -566,7 +568,7 @@ export function editorSkillIds(doc: DocumentNode): string[] {
   });
   return [...ids];
 }
-function insertPastedAttachment(editor: Editor, chip: JSONContent) {
+function pastedAttachmentTransaction(editor: Editor, chip: JSONContent) {
   const { doc, selection, tr, schema } = editor.state;
   const node = schema.nodeFromJSON(chip);
   const { $to, to } = selection;
@@ -586,7 +588,35 @@ function insertPastedAttachment(editor: Editor, chip: JSONContent) {
   if (selection instanceof TextSelection) {
     tr.setSelection(TextSelection.create(tr.doc, selection.anchor, selection.head));
   }
-  editor.view.dispatch(tr);
+  return tr;
+}
+
+function attachmentChip(key: string, name: string) {
+  return { type: "composer_attachment", attrs: { attachmentKey: key, name } };
+}
+
+export function pasteEditorAttachment(
+  editor: Editor,
+  file: File,
+  attach: () => Attachment | undefined,
+  remove: (key: string) => void,
+): boolean {
+  // Local attachments and uploads use UUID keys, which also count toward the draft limit.
+  const candidate = pastedAttachmentTransaction(
+    editor,
+    attachmentChip(crypto.randomUUID(), file.name),
+  );
+  if (!composerCitationsFit(candidate.doc)) return false;
+  const attachment = attach();
+  if (!attachment) return false;
+  const transaction = pastedAttachmentTransaction(
+    editor,
+    attachmentChip(attachment.key, (attachment.file ?? attachment.reference).name),
+  );
+  editor.view.dispatch(transaction);
+  if (editorAttachmentKeys(editor.state.doc).has(attachment.key)) return true;
+  remove(attachment.key);
+  return false;
 }
 
 export function insertEditorAttachment(
@@ -596,16 +626,8 @@ export function insertEditorAttachment(
       | { file: Pick<File, "name">; reference?: never }
       | { file?: never; reference: Pick<NonNullable<Attachment["reference"]>, "name"> }
     ),
-  options?: { preserveSelection?: boolean },
 ) {
-  const chip = {
-    type: "composer_attachment",
-    attrs: {
-      attachmentKey: attachment.key,
-      name: (attachment.file ?? attachment.reference).name,
-    },
-  };
-  if (options?.preserveSelection) return insertPastedAttachment(editor, chip);
+  const chip = attachmentChip(attachment.key, (attachment.file ?? attachment.reference).name);
   const { from } = editor.state.selection;
   const previous = editor.state.doc.textBetween(Math.max(0, from - 1), from, "", "x");
   editor.commands.insertContent([
