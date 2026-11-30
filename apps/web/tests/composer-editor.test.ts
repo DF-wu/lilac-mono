@@ -678,6 +678,41 @@ it("keeps a rule-only Select All on the rule and excludes the pasted attachment"
   editor.destroy();
 });
 
+it.each(["---\n\n---", "---\n\nKeep this\n\n---", "---\n\nKeep this", "Keep this\n\n---"])(
+  "uses regular paste when Select All includes rules outside the text range (%j)",
+  (markdown) => {
+    const editor = headlessEditor(markdown);
+    const before = editor.state.doc;
+    const selection = new AllSelection(before);
+    editor.view.dispatch(editor.state.tr.setSelection(selection));
+    const text = "x".repeat(4096);
+    const file = new File([text], "pasted-text.txt");
+    const unexpected = () => {
+      throw new Error("Unexpected attachment registration or removal");
+    };
+
+    expect(pasteEditorAttachment(editor, file, unexpected, unexpected)).toBe(false);
+    expect(editor.state.doc.eq(before)).toBe(true);
+    expect(editor.state.selection.eq(selection)).toBe(true);
+    insert(editor, text);
+    expect(draft(editor)).toBe(text);
+    editor.destroy();
+  },
+);
+
+it("keeps a Select All spanning list items and an internal rule outside the new attachment", () => {
+  const editor = headlessEditor("- First\n- Second\n\n---\n\n1. Last");
+  const before = editor.state.doc;
+  const selection = new AllSelection(before);
+  editor.view.dispatch(editor.state.tr.setSelection(selection));
+
+  pasteTextAttachment(editor, "paste", new File(["synthetic"], "pasted-text.txt"));
+
+  expect(editor.state.selection.content().content.eq(selection.content().content)).toBe(true);
+  expect(count(editor.state.doc, "composer_attachment")).toBe(1);
+  editor.destroy();
+});
+
 it("falls back before attachment registration when the serialized draft would overflow", () => {
   const selected = "b".repeat(6000);
   const tail = "-original-tail";

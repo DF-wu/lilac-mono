@@ -5,7 +5,14 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Heading from "@tiptap/extension-heading";
 import Paragraph from "@tiptap/extension-paragraph";
 import { Fragment, Slice, type Node as DocumentNode, type Schema } from "@tiptap/pm/model";
-import { AllSelection, EditorState, Selection, TextSelection, Plugin } from "@tiptap/pm/state";
+import {
+  AllSelection,
+  EditorState,
+  NodeSelection,
+  Selection,
+  TextSelection,
+  Plugin,
+} from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import {
   parseReferenceHref,
@@ -569,13 +576,16 @@ export function editorSkillIds(doc: DocumentNode): string[] {
   });
   return [...ids];
 }
-function selectOriginalDraft(doc: DocumentNode, withAttachment: DocumentNode): Selection {
+function selectOriginalDraft(doc: DocumentNode, withAttachment: DocumentNode) {
   const start = Selection.findFrom(doc.resolve(0), 1, true);
   const end = Selection.findFrom(doc.resolve(doc.content.size), -1, true);
-  if (start && end) return TextSelection.create(withAttachment, start.from, end.to);
+  if (start && end) {
+    const text = TextSelection.create(withAttachment, start.from, end.to);
+    if (text.content().content.eq(doc.content)) return text;
+  }
   const block = Selection.atStart(doc);
-  if (!(block instanceof AllSelection)) return block.getBookmark().resolve(withAttachment);
-  return Selection.near(withAttachment.resolve(doc.content.size));
+  if (block instanceof NodeSelection && block.content().content.eq(doc.content))
+    return NodeSelection.create(withAttachment, block.from);
 }
 
 function pastedAttachmentTransaction(editor: Editor, chip: JSONContent) {
@@ -598,7 +608,11 @@ function pastedAttachmentTransaction(editor: Editor, chip: JSONContent) {
   if (selection instanceof TextSelection) {
     tr.setSelection(TextSelection.create(tr.doc, selection.anchor, selection.head));
   }
-  if (selection instanceof AllSelection) tr.setSelection(selectOriginalDraft(doc, tr.doc));
+  if (selection instanceof AllSelection) {
+    const original = selectOriginalDraft(doc, tr.doc);
+    if (!original) return undefined;
+    tr.setSelection(original);
+  }
   return tr;
 }
 
@@ -617,6 +631,7 @@ export function pasteEditorAttachment(
     editor,
     attachmentChip(crypto.randomUUID(), file.name),
   );
+  if (!candidate) return false;
   const draft = writeComposerDocument(candidate.doc);
   if (draft.length > DRAFT_TEXT_LIMIT || !composerCitationsFit(candidate.doc, draft)) return false;
   const attachment = attach();
@@ -625,7 +640,7 @@ export function pasteEditorAttachment(
     editor,
     attachmentChip(attachment.key, (attachment.file ?? attachment.reference).name),
   );
-  if (writeComposerDocument(transaction.doc).length <= DRAFT_TEXT_LIMIT) {
+  if (transaction && writeComposerDocument(transaction.doc).length <= DRAFT_TEXT_LIMIT) {
     editor.view.dispatch(transaction);
     if (editorAttachmentKeys(editor.state.doc).has(attachment.key)) return true;
   }
