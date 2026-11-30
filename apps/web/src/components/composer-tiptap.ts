@@ -5,7 +5,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Heading from "@tiptap/extension-heading";
 import Paragraph from "@tiptap/extension-paragraph";
 import { Fragment, Slice, type Node as DocumentNode, type Schema } from "@tiptap/pm/model";
-import { EditorState, Selection, TextSelection, Plugin } from "@tiptap/pm/state";
+import { EditorState, TextSelection, Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import {
   parseReferenceHref,
@@ -566,6 +566,29 @@ export function editorSkillIds(doc: DocumentNode): string[] {
   });
   return [...ids];
 }
+function insertPastedAttachment(editor: Editor, chip: JSONContent) {
+  const { doc, selection, tr, schema } = editor.state;
+  const node = schema.nodeFromJSON(chip);
+  const { $to, to } = selection;
+  const index = $to.index();
+  if (
+    selection instanceof TextSelection &&
+    $to.parent.inlineContent &&
+    $to.parent.canReplaceWith(index, index, node.type)
+  ) {
+    const previous = doc.textBetween(Math.max(0, to - 1), to, "", "x");
+    const space = schema.text(" ");
+    tr.insert(to, [...(/\S/.test(previous) ? [space] : []), node, space]);
+  } else {
+    // Text-only blocks and block selections need a separate paragraph for the inline chip.
+    tr.insert(doc.content.size, schema.nodes.paragraph!.create(null, node));
+  }
+  if (selection instanceof TextSelection) {
+    tr.setSelection(TextSelection.create(tr.doc, selection.anchor, selection.head));
+  }
+  editor.view.dispatch(tr);
+}
+
 export function insertEditorAttachment(
   editor: Editor,
   attachment: Pick<Attachment, "key"> &
@@ -575,38 +598,21 @@ export function insertEditorAttachment(
     ),
   options?: { preserveSelection?: boolean },
 ) {
-  const { from, to } = editor.state.selection;
-  const preserve = !!options?.preserveSelection && from !== to;
-  const resolvedEnd = editor.state.doc.resolve(preserve ? to : from);
-  const at =
-    preserve && !resolvedEnd.parent.inlineContent
-      ? Selection.near(resolvedEnd, -1).to
-      : resolvedEnd.pos;
-  const previous = editor.state.doc.textBetween(Math.max(0, at - 1), at, "", "x");
-  const content = [
-    ...(/\S/.test(previous) ? [{ type: "text", text: " " }] : []),
-    {
-      type: "composer_attachment",
-      attrs: {
-        attachmentKey: attachment.key,
-        name: (attachment.file ?? attachment.reference).name,
-      },
+  const chip = {
+    type: "composer_attachment",
+    attrs: {
+      attachmentKey: attachment.key,
+      name: (attachment.file ?? attachment.reference).name,
     },
+  };
+  if (options?.preserveSelection) return insertPastedAttachment(editor, chip);
+  const { from } = editor.state.selection;
+  const previous = editor.state.doc.textBetween(Math.max(0, from - 1), from, "", "x");
+  editor.commands.insertContent([
+    ...(/\S/.test(previous) ? [{ type: "text", text: " " }] : []),
+    chip,
     { type: "text", text: " " },
-  ];
-  if (preserve) {
-    const resolvedStart = editor.state.doc.resolve(from);
-    const selectionFrom = resolvedStart.parent.inlineContent
-      ? from
-      : Selection.near(resolvedStart, 1).from;
-    editor
-      .chain()
-      .insertContentAt(at, content, { updateSelection: false })
-      .setTextSelection({ from: selectionFrom, to: at })
-      .run();
-    return;
-  }
-  editor.commands.insertContent(content);
+  ]);
 }
 export function captureEditorPaste(editor: Editor) {
   let range: { from: number; to: number } | undefined = {

@@ -2,7 +2,7 @@ import { referencedConversations } from "@stanley2058/lilac-client-protocol";
 import { expect, it } from "bun:test";
 import { Editor } from "@tiptap/core";
 import { history, undo } from "@tiptap/pm/history";
-import { AllSelection } from "@tiptap/pm/state";
+import { AllSelection, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { Node as DocumentNode } from "@tiptap/pm/model";
 import { messageClipboard } from "../src/message-clipboard";
 import {
@@ -598,9 +598,76 @@ it("preserves existing draft text and non-collapsed selection when inserting a p
     },
     { preserveSelection: true },
   );
-  expect(draft(selectAll)).toBe("Keep all draft text [pasted-text.txt](attachment:pasted-all) ");
+  expect(selectAll.state.selection).toBeInstanceOf(AllSelection);
   expect(
     selectAll.state.doc.textBetween(selectAll.state.selection.from, selectAll.state.selection.to),
   ).toBe("Keep all draft text");
   selectAll.destroy();
+});
+
+it.each(["caret", "backward range", "all"] as const)(
+  "preserves code blocks and the %s selection when pasting an attachment",
+  (kind) => {
+    const editor = headlessEditor("Heading\n\n```ts\n  alpha\nbeta  \n```");
+    const before = editor.state.doc;
+    const start = textPosition(editor, "alpha");
+    const selection =
+      kind === "all"
+        ? new AllSelection(before)
+        : TextSelection.create(before, start + 4, kind === "caret" ? start + 4 : start);
+    editor.view.dispatch(editor.state.tr.setSelection(selection));
+
+    insertEditorAttachment(
+      editor,
+      { key: "paste", file: new File(["synthetic"], "pasted-text.txt") },
+      { preserveSelection: true },
+    );
+
+    const { doc, selection: after } = editor.state;
+    expect(doc.childCount).toBe(before.childCount + 1);
+    expect(doc.firstChild?.eq(before.firstChild!)).toBe(true);
+    expect(doc.child(1).eq(before.child(1))).toBe(true);
+    expect(doc.lastChild?.type.name).toBe("paragraph");
+    expect(count(doc, "composer_attachment")).toBe(1);
+    expect(after.toJSON()).toEqual(selection.toJSON());
+    editor.destroy();
+  },
+);
+
+it("preserves a horizontal rule and its node selection when pasting an attachment", () => {
+  const editor = headlessEditor("---");
+  const before = editor.state.doc;
+  const selection = NodeSelection.create(before, 0);
+  editor.view.dispatch(editor.state.tr.setSelection(selection));
+
+  insertEditorAttachment(
+    editor,
+    { key: "paste", file: new File(["synthetic"], "pasted-text.txt") },
+    { preserveSelection: true },
+  );
+
+  const { doc, selection: after } = editor.state;
+  expect(doc.firstChild?.type.name).toBe("horizontalRule");
+  expect(doc.firstChild?.eq(before.firstChild!)).toBe(true);
+  expect(doc.lastChild?.type.name).toBe("paragraph");
+  expect(count(doc, "composer_attachment")).toBe(1);
+  expect(after.toJSON()).toEqual(selection.toJSON());
+  editor.destroy();
+});
+
+it("preserves the direction and endpoints of an inline backward selection", () => {
+  const editor = headlessEditor("Before selected after");
+  const start = textPosition(editor, "selected");
+  const selection = TextSelection.create(editor.state.doc, start + "selected".length, start);
+  editor.view.dispatch(editor.state.tr.setSelection(selection));
+
+  insertEditorAttachment(
+    editor,
+    { key: "paste", file: new File(["synthetic"], "pasted-text.txt") },
+    { preserveSelection: true },
+  );
+
+  expect(editor.state.selection.toJSON()).toEqual(selection.toJSON());
+  expect(count(editor.state.doc, "composer_attachment")).toBe(1);
+  editor.destroy();
 });
