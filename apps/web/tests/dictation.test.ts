@@ -75,6 +75,28 @@ function harness() {
   });
   return { take, states, texts, errors, terminal: terminal.promise };
 }
+test.each([
+  ["/v1", "/v1/audio/transcriptions"],
+  ["/v1/", "/v1/audio/transcriptions"],
+  ["/v1/audio/transcriptions", "/v1/audio/transcriptions"],
+  ["/custom/transcribe", "/custom/transcribe"],
+  ["/", "/"],
+  ["/prefix/v1", "/prefix/v1"],
+  ["/prefix/v1/", "/prefix/v1/"],
+  ["/v1/special", "/v1/special"],
+])("uploads a stored endpoint %s to %s", async (path, expectedPath) => {
+  const endpoint = `https://asr.example.test:8443${path}`;
+  const fetcher = mock(async (_url: string) => Response.json({ text: "Synthetic speech" }));
+  globalThis.fetch = fetcher as unknown as typeof fetch;
+  const h = harness();
+  await h.take.start({ ...config, endpoint });
+  h.take.stop();
+  await h.terminal;
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(fetcher.mock.calls[0]?.[0]).toBe(`https://asr.example.test:8443${expectedPath}`);
+  expect(h.errors).toEqual([]);
+  expect(h.texts).toEqual(["Synthetic speech"]);
+});
 test("rejects unsafe destinations before requesting a microphone", async () => {
   for (const endpoint of [
     "/v1/audio/transcriptions",
