@@ -13,8 +13,12 @@ The container console is covered under [Temporary operator console](#temporary-o
 
 ## Microphone dictation
 
-In **Settings → Settings → Dictation**, enter the complete transcription URL, such as
-`https://asr.example.com/v1/audio/transcriptions`. Leave it empty to disable dictation. Choose the
+In **Settings → Settings → Dictation**, enter an API base URL such as
+`https://asr.example.com/v1` (with or without a trailing slash), or a complete transcription URL such as
+`https://asr.example.com/v1/audio/transcriptions`. Exactly `/v1` and `/v1/` resolve to
+`/v1/audio/transcriptions` on the same origin when recording starts, including for previously saved URLs.
+All other explicit paths are used unchanged, including custom transcription routes.
+Leave it empty to disable dictation. Choose the
 service's model ID; `whisper-1` is the default and the required compatibility ID for CapsWriter.
 An optional service API token is sent as a bearer token. URL and model are saved only for this
 Native installation and account in this browser. The token stays only in the current tab's memory;

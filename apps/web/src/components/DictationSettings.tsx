@@ -19,8 +19,9 @@ export function DictationSettings({
     <section className="space-y-4 mb-8" aria-label="Dictation">
       <h2 className="text-lg font-semibold">Dictation</h2>
       <p className="text-sm text-muted-foreground" id={`${id}-help`}>
-        Recordings go directly to this service. Text is added to your draft, never sent
-        automatically. Leave the URL empty to turn dictation off.
+        Use an API base URL ending in /v1 or /v1/, or a complete transcription URL. Recordings go
+        directly to this service. Text is added to your draft, never sent automatically. Leave the
+        URL empty to turn dictation off.
       </p>
       <label className="grid gap-2 text-sm" htmlFor={`${id}-endpoint`}>
         Transcription URL

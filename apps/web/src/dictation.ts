@@ -38,6 +38,16 @@ export function dictationSupport(): string | undefined {
   return undefined;
 }
 
+/** Called only after endpoint validation; all other explicit paths stay unchanged. */
+function resolveDictationEndpoint(endpoint: string): string {
+  const url = new URL(endpoint);
+  if (url.pathname === "/v1" || url.pathname === "/v1/") {
+    url.pathname = "/v1/audio/transcriptions";
+    return url.href;
+  }
+  return endpoint;
+}
+
 function recordingFormat() {
   return ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((type) =>
     MediaRecorder.isTypeSupported(type),
@@ -123,7 +133,7 @@ export function createDictation(callbacks: {
       return;
     }
     // Copy the destination and personal token before requesting permission.
-    const destination = { ...config };
+    const destination = { ...config, endpoint: resolveDictationEndpoint(config.endpoint) };
     const current: Take = { controller: new AbortController(), chunks: [], bytes: 0 };
     take = current;
     callbacks.state("requesting");
