@@ -48,7 +48,7 @@ import {
 } from "../command-arguments";
 import type { ChatCommon, ComposerSubmission, Attachment } from "../types";
 import { readMessageClipboard, type MessageClipboard } from "../message-clipboard";
-import { namePastedImage } from "../pasted-file";
+import { namePastedImage, pastedTextFile } from "../pasted-file";
 import { IconButton, VirtualList, attempt } from "./ui";
 import type { ComposerEditorHandle } from "./composer-editor";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "./ui/select";
@@ -477,7 +477,19 @@ export const Composer = memo(function Composer(props: ComposerProps) {
     if (files.length) {
       event.preventDefault();
       if (!props.attachmentDisabled) props.onAttach(files.map(namePastedImage));
+      return;
     }
+    if (props.attachmentDisabled) return;
+    const preferences = workspace?.preferences ?? props.dictationPreferences;
+    const textFile = pastedTextFile(
+      event.clipboardData.getData("text/plain"),
+      preferences?.getState().pasteThreshold,
+    );
+    if (!textFile) return;
+    const added = props.onAttach([textFile], true);
+    if (!added?.length) return;
+    event.preventDefault();
+    input.current?.insertAttachment(added[0]!, { preserveSelection: true });
   }
   function drop(event: DragEvent) {
     if (!hasFileDrag(event.dataTransfer)) return;

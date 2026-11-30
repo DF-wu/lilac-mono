@@ -327,6 +327,7 @@ export type ComposerEditorHandle = {
   draftText: () => string;
   hasMissingAttachments: () => boolean;
   appendDictation: (text: string) => void;
+  insertAttachment: (attachment: Attachment, options?: { preserveSelection?: boolean }) => void;
 };
 export type ComposerEditorProps = {
   ref?: Ref<ComposerEditorHandle>;
@@ -743,6 +744,10 @@ const ComposerEditorInstance = memo(function ComposerEditorInstance(
           return;
         }
         editor.commands.focus("end");
+      },
+      insertAttachment(attachment, options) {
+        if (!editor || current.current.disabled) return;
+        insertEditorAttachment(editor, attachment, options);
       },
       hasMissingAttachments: () =>
         !!editor &&

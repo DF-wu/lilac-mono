@@ -20,6 +20,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../componen
 import { Markdown } from "../components/Markdown";
 import { Composer } from "../components/Composer";
 import { DictationSettings } from "../components/DictationSettings";
+import { ComposerSettings } from "../components/ComposerSettings";
 import { createPreferences } from "../preferences";
 import { noop, Section, Specimen } from "./shared";
 import { editorDemoPaths } from "./SettingsDemos";
@@ -124,6 +125,15 @@ export function ComposerSpecimen() {
       <Specimen title="Models">
         <ModelSelectorDemo />
       </Specimen>
+      <Collapsible>
+        <CollapsibleTrigger render={<Button variant="ghost" />}>
+          <ChevronRight />
+          Composer settings
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <ComposerSettings preferences={dictationPreferences} />
+        </CollapsibleContent>
+      </Collapsible>
       <Collapsible>
         <CollapsibleTrigger render={<Button variant="ghost" />}>
           <ChevronRight />

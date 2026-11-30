@@ -5,7 +5,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Heading from "@tiptap/extension-heading";
 import Paragraph from "@tiptap/extension-paragraph";
 import { Fragment, Slice, type Node as DocumentNode, type Schema } from "@tiptap/pm/model";
-import { EditorState, TextSelection, Plugin } from "@tiptap/pm/state";
+import { EditorState, Selection, TextSelection, Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import {
   parseReferenceHref,
@@ -573,10 +573,17 @@ export function insertEditorAttachment(
       | { file: Pick<File, "name">; reference?: never }
       | { file?: never; reference: Pick<NonNullable<Attachment["reference"]>, "name"> }
     ),
+  options?: { preserveSelection?: boolean },
 ) {
-  const { from } = editor.state.selection;
-  const previous = editor.state.doc.textBetween(Math.max(0, from - 1), from, "", "x");
-  editor.commands.insertContent([
+  const { from, to } = editor.state.selection;
+  const preserve = !!options?.preserveSelection && from !== to;
+  const resolvedEnd = editor.state.doc.resolve(preserve ? to : from);
+  const at =
+    preserve && !resolvedEnd.parent.inlineContent
+      ? Selection.near(resolvedEnd, -1).to
+      : resolvedEnd.pos;
+  const previous = editor.state.doc.textBetween(Math.max(0, at - 1), at, "", "x");
+  const content = [
     ...(/\S/.test(previous) ? [{ type: "text", text: " " }] : []),
     {
       type: "composer_attachment",
@@ -586,7 +593,20 @@ export function insertEditorAttachment(
       },
     },
     { type: "text", text: " " },
-  ]);
+  ];
+  if (preserve) {
+    const resolvedStart = editor.state.doc.resolve(from);
+    const selectionFrom = resolvedStart.parent.inlineContent
+      ? from
+      : Selection.near(resolvedStart, 1).from;
+    editor
+      .chain()
+      .insertContentAt(at, content, { updateSelection: false })
+      .setTextSelection({ from: selectionFrom, to: at })
+      .run();
+    return;
+  }
+  editor.commands.insertContent(content);
 }
 export function captureEditorPaste(editor: Editor) {
   let range: { from: number; to: number } | undefined = {

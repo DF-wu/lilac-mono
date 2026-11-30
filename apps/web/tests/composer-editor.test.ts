@@ -551,3 +551,56 @@ it("seeds remounted skills and preserves a hidden regular draft behind the reply
   expect(draft(editor)).toBe("Hidden regular message");
   editor.destroy();
 });
+
+it("preserves existing draft text and non-collapsed selection when inserting a pasted-text.txt attachment", () => {
+  const collapsed = headlessEditor("Please inspect:");
+  collapsed.commands.setTextSelection(collapsed.state.doc.content.size - 1);
+  insertEditorAttachment(
+    collapsed,
+    {
+      key: "pasted-collapsed",
+      file: new File(["a".repeat(4096)], "pasted-text.txt", { type: "text/plain" }),
+    },
+    { preserveSelection: true },
+  );
+  expect(draft(collapsed)).toBe("Please inspect: [pasted-text.txt](attachment:pasted-collapsed) ");
+  expect(sent(collapsed)).toBe("Please inspect: pasted-text.txt ");
+  collapsed.destroy();
+
+  const ranged = headlessEditor("Before selected after");
+  const from = textPosition(ranged, "selected");
+  const to = from + "selected".length;
+  ranged.commands.setTextSelection({ from, to });
+  insertEditorAttachment(
+    ranged,
+    {
+      key: "pasted-ranged",
+      file: new File(["b".repeat(4096)], "pasted-text.txt", { type: "text/plain" }),
+    },
+    { preserveSelection: true },
+  );
+  expect(draft(ranged)).toBe("Before selected [pasted-text.txt](attachment:pasted-ranged)  after");
+  expect(sent(ranged)).toBe("Before selected pasted-text.txt  after");
+  expect(ranged.state.selection.from).toBe(from);
+  expect(ranged.state.selection.to).toBe(to);
+  expect(ranged.state.doc.textBetween(ranged.state.selection.from, ranged.state.selection.to)).toBe(
+    "selected",
+  );
+  ranged.destroy();
+
+  const selectAll = headlessEditor("Keep all draft text");
+  selectAll.view.dispatch(selectAll.state.tr.setSelection(new AllSelection(selectAll.state.doc)));
+  insertEditorAttachment(
+    selectAll,
+    {
+      key: "pasted-all",
+      file: new File(["c".repeat(4096)], "pasted-text.txt", { type: "text/plain" }),
+    },
+    { preserveSelection: true },
+  );
+  expect(draft(selectAll)).toBe("Keep all draft text [pasted-text.txt](attachment:pasted-all) ");
+  expect(
+    selectAll.state.doc.textBetween(selectAll.state.selection.from, selectAll.state.selection.to),
+  ).toBe("Keep all draft text");
+  selectAll.destroy();
+});
