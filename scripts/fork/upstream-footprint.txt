@@ -236,9 +236,12 @@ apps/web/src/components/Composer.tsx  # mounts the fork-owned dictation controls
 apps/web/src/components/Settings.tsx  # mounts fork-owned dictation settings in the existing account options panel
 apps/web/src/components/composer-tiptap.ts  # appends literal dictation in one bounded undoable transaction without replacing formatted drafts or badges
 apps/web/src/design-system/ComposerSection.tsx  # exercises production dictation settings and controls in the existing composer specimen
-apps/web/src/preferences.ts  # scopes dictation URL/model preferences to installation and principal while keeping service tokens in memory
+apps/web/src/pasted-file.ts  # builds UTF-8 attachments for long clipboard text in Native
+apps/web/src/preferences.ts  # scopes dictation and paste threshold preferences to installation and principal while keeping service tokens in memory
+apps/web/tests/composer-editor.test.ts  # verifies that long-paste attachments preserve draft text and selection
 apps/web/tests/composer-tiptap.test.ts  # verifies literal dictation preserves formatted drafts, attachment identity, limits, and undo
-apps/web/tests/preferences.test.ts  # verifies dictation preference isolation and memory-only token reset and exclusion from storage
+apps/web/tests/pasted-file.test.ts  # verifies paste threshold boundaries and exact UTF-8 attachment bytes
+apps/web/tests/preferences.test.ts  # verifies scoped preference persistence, paste threshold validation, and memory-only dictation tokens
 
 # --- PR127 mechanical integration
 __tests__/run-gates.test.ts  # preserves explicit custom-media and fork typecheck coverage under the upstream split gate runner
