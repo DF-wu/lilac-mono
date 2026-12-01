@@ -88,9 +88,9 @@ still applies. Cancellation during an upload cannot retract audio already receiv
 
 Each take stops after two minutes. Takes larger than 10 MiB are discarded, and transcription times
 out after 30 seconds. Responses must contain a non-empty JSON `text` string of at most 32,000
-characters; insertion also respects the existing 65,536-character draft limit. No streaming, TTS,
-automatic retries, or saved audio are provided. Audio remains in memory until sent or discarded;
-the configured service owns its own retention policy. On failure the typed draft stays intact.
+characters. Insertion also respects the existing 65,536-character draft limit. Native sends one
+request for a completed take and keeps audio in memory until sent or discarded. The configured
+service owns its own retention policy. On failure the typed draft stays intact.
 
 For microphone errors, check browser site permissions and device availability. For network errors,
 check the final URL, mixed-content/Local Network Access policy, and the service's CORS response in
@@ -106,6 +106,59 @@ The stop-to-transcribe lifecycle and MIME negotiation were informed by
 [Open WebUI's recorder](https://github.com/open-webui/open-webui/blob/0666e59d26a4d056e0bacee41742486badd71cf8/src/lib/components/chat/MessageInput/VoiceRecording.svelte)
 and [LibreChat's STT hook](https://github.com/LibreChat-AI/LibreChat/blob/4700c44eb77c142b4f9f8b87476924f22890eb39/client/src/hooks/Input/useSpeechToTextExternal.ts).
 Lilac deliberately uses a direct browser CORS request instead of their server relay architecture.
+
+## Read aloud
+
+In **Settings → Settings → Text-to-speech**, enter the details of your OpenAI-compatible speech service.
+
+| Setting | Value |
+| --- | --- |
+| Speech URL | Enter an API base such as `https://tts.example.com/v1`, or a complete URL such as `https://tts.example.com/v1/audio/speech`. Catalina expands exactly `/v1` and `/v1/` to `/v1/audio/speech`. Other paths go to the service as entered. Clear the URL to disable read aloud. |
+| Model and voice | Enter a speech model ID that your service accepts. The voice defaults to `alloy`. Enter any voice ID supported by your model. |
+| API key | Enter the speech service's bearer key if required. |
+| Speed and format | Speech generation speed defaults to 1× and accepts values from 0.25× to 4×. MP3 is the default. Choose WAV, Opus, AAC, or FLAC if supported by both the service and browser. |
+| Instructions | Optionally describe tone, pacing, or pronunciation for models that support speech instructions. Leave this empty for models that reject the field. |
+
+Catalina saves the URL and synthesis options for your account and installation in this browser.
+The key stays in the current tab's memory. Reloading, signing out, switching accounts or
+installations, and changing the speech URL clear the key.
+
+In a conversation, select **Read aloud** (speaker) in the toolbar beside Copy, Copy link, and
+reactions. Catalina sends readable text from that message to your service and plays the returned
+audio. This works for both user messages and finished assistant replies. Links contribute their
+visible labels, and the reader skips fenced code, tables, and attachments. For long messages,
+Native generates and plays segments in order, with up to 4,096 characters per request. Select
+**Cancel speech generation** while loading or **Stop reading** during playback. Starting a different
+message replaces the current one. Leaving the conversation stops playback. If the browser blocks
+automatic playback, select **Play generated speech** to start the audio it already received.
+
+### Speech service connection
+
+- Use the final HTTP(S) endpoint. Catalina rejects URL credentials, queries, fragments, and redirects.
+  Keys require HTTPS, with HTTP allowed for `localhost`, `127.0.0.1`, or `[::1]`. The speech request
+  sends the service key as `Authorization: Bearer …` and omits cookies and the referrer.
+- The browser sends the selected text directly to the service only when you request playback.
+  Reachability depends on the device running your browser. Check mixed-content and local network
+  permissions when a secure Native page calls a local service. Text and audio retention on the
+  service depends on its operator.
+- For a different service origin, allow the Native application's exact origin, such as
+  `https://chat.example.com`. The service's CORS preflight must allow `POST` and `Content-Type`,
+  and `Authorization` if you use a key. The speech response also needs the CORS origin header.
+  [Browser CORS documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS).
+- For HTTP 401 or 403, check the key and its model access. For HTTP 404, check the full route
+  and model ID. For HTTP 400 or 422, check the voice, speed, format, and optional instructions
+  against the service's supported options. If audio cannot play, try MP3 and verify that the
+  endpoint returns audio bytes.
+
+The browser posts JSON with `model`, `input`, `voice`, and `response_format`, adding custom
+`speed` and `instructions` when set. The request shape follows the
+[OpenAI Create Speech API](https://developers.openai.com/api/reference/python/resources/audio/subresources/speech/methods/create).
+
+The per-message speaker control and speech-oriented text preparation draw on Open WebUI. Catalina
+uses the same browser-to-provider connection pattern as its dictation feature. Open WebUI and
+LibreChat configure their hosted speech providers on the server.
+[Open WebUI TTS guide](https://docs.openwebui.com/features/chat-conversations/audio/text-to-speech/openai-tts-integration/) ·
+[LibreChat speech configuration](https://www.librechat.ai/docs/configuration/librechat_yaml/object_structure/speech).
 
 ## HEIF attachments
 

@@ -116,7 +116,7 @@ docs/core-config-migrations.md  # documents fork v2 config keys
 docs/docker-deployment.md  # documents container identity variants and optional native Discord recording setup
 docs/heartbeat.md  # clarifies that the fork's Telegram surface is not a heartbeat default destination
 docs/installation.md  # distinguishes Catalina Mono releases and documents variant-specific data ownership
-docs/native-surface.md  # documents fork-only Discord recording and browser dictation setup, delivery guarantees, and limits
+docs/native-surface.md  # documents fork-only Discord recording, browser dictation, and read-aloud setup and behavior
 package.json  # Catalina Mono private workspace name and fork lint, format, typecheck and footprint commands
 packages/agent/adapters/ai-sdk/adapter.ts  # executes parsed local tool calls on nonstandard finish reasons
 packages/agent/auto-compaction.ts  # applies the existing current-input boundary in compaction preflight; selection policy is owned by this upstream module
@@ -231,17 +231,20 @@ packages/fs/src/node-host.ts  # PR119: reads a bounded prefix from the opened ha
 apps/remote-runner/src/fsops.rs  # PR119: bounded prefix reads observe growth after opened-handle metadata
 
 # --- Native browser microphone dictation
-apps/web/src/components/Chat.tsx  # cancels dictation when a chat stays mounted after navigation
+apps/web/src/components/Chat.tsx  # cancels dictation and read-aloud playback on conversation navigation
 apps/web/src/components/Composer.tsx  # mounts the fork-owned dictation controls and cancels takes before existing submit actions
-apps/web/src/components/Settings.tsx  # mounts fork-owned dictation settings in the existing account options panel
+apps/web/src/components/Settings.tsx  # mounts fork-owned dictation and speech settings in the account options panel
 apps/web/src/components/composer-tiptap.ts  # appends literal dictation in one bounded undoable transaction without replacing formatted drafts or badges
 apps/web/src/design-system/ComposerSection.tsx  # exercises production dictation settings and controls in the existing composer specimen
 apps/web/src/pasted-file.ts  # builds UTF-8 attachments for long clipboard text in Native
-apps/web/src/preferences.ts  # scopes dictation and paste threshold preferences to installation and principal while keeping service tokens in memory
+apps/web/src/preferences.ts  # scopes dictation, speech and paste preferences to installation and principal and keeps service keys in memory
 apps/web/tests/composer-editor.test.ts  # verifies that long-paste attachments preserve draft text and selection
 apps/web/tests/composer-tiptap.test.ts  # verifies literal dictation preserves formatted drafts, attachment identity, limits, and undo
 apps/web/tests/pasted-file.test.ts  # verifies paste threshold boundaries and exact UTF-8 attachment bytes
-apps/web/tests/preferences.test.ts  # verifies scoped preference persistence, paste threshold validation, and memory-only dictation tokens
+apps/web/tests/preferences.test.ts  # verifies scoped preference persistence, paste threshold validation, and memory-only audio service keys
+
+# --- Native read aloud
+apps/web/src/design-system/Messages.tsx  # includes the production speech settings and read-aloud control specimen
 
 # --- PR127 mechanical integration
 __tests__/run-gates.test.ts  # preserves explicit custom-media and fork typecheck coverage under the upstream split gate runner
@@ -279,7 +282,7 @@ apps/core/src/surface/native/store-client.test.ts  # cover persisted and replaye
 apps/core/tests/surface/bridge/bus-agent-runner-recovery.test.ts  # verify terminal usage while preserving Native silent replies
 apps/core/tests/surface/native/integration.test.ts  # cover Native reply usage through the production runtime
 apps/web/src/agent-work-fixtures.ts  # show complete and partial reply usage in the design-system conversation
-apps/web/src/components/TimelineTurn.tsx  # attach Native usage to the correct reply or terminal status
+apps/web/src/components/TimelineTurn.tsx  # attaches Native usage to replies or terminal status and mounts read aloud in the message toolbar
 apps/web/tests/agent-work-demo.test.tsx  # cover reply usage controls and silent turns in the conversation renderer
 packages/agent/adapters/ai-sdk/model-call.ts  # capture provider usage before multi-step SDK aggregation loses field presence
 packages/agent/adapters/openai-responses/adapter.test.ts  # test per-response usage presence and de-duplication

@@ -11,6 +11,10 @@ When a PR is available, replace the temporary source-commit reference with its P
 
 ## Recent changes
 
+- **Added — Native read aloud**: play conversation messages with a personal OpenAI-compatible speech
+  service. Docs: [read-aloud setup](docs/native-surface.md#read-aloud).
+  Reference: [PR #149](https://github.com/DF-wu/catalina-mono/pull/149).
+
 - **Changed — repository normalization (2026-12-02)**: inventoried all 109 PRs, removed 36 remote
   branches and 33 local branches, published five milestone and six archive tags, and preserved active
   worktrees. At that snapshot, the old dirty local main was preserved as `wip/preserved-local-main-20261006`;
