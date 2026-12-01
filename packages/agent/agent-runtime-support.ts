@@ -238,6 +238,8 @@ export type AgentEvent<TOOLS extends ToolSet = ToolSet> =
       /** Total usage across all successful turns in the run. */
       totalUsage?: LanguageModelUsage;
     }
+  /** Usage observed for a single model response, including responses without counters. */
+  | { type: "model_usage"; usage: LanguageModelUsage | undefined }
   /** A new model request (turn) started. */
   | { type: "turn_start" }
   /** A model request (turn) completed normally. */

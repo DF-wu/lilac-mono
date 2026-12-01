@@ -1012,8 +1012,10 @@ describe("OpenAI Responses native execution", () => {
   test("accounts response usage once when a completed event is repeated while steering is pending", async () => {
     const { socket, agent, observed } = fixture();
     const usage: number[] = [];
+    const reportedUsage: unknown[] = [];
     agent.subscribe((event) => {
       if (event.type === "agent_end") usage.push(event.totalUsage?.totalTokens ?? 0);
+      if (event.type === "model_usage") reportedUsage.push(event.usage);
     });
     const run = agent.prompt("question");
     await socket.nextSend();
@@ -1054,11 +1056,67 @@ describe("OpenAI Responses native execution", () => {
             content: [{ type: "output_text", text: "done" }],
           },
         ],
-        usage: { input_tokens: 20, output_tokens: 7, total_tokens: 27 },
+        usage: {
+          input_tokens: 20,
+          input_tokens_details: { cached_tokens: 0 },
+          output_tokens: 7,
+          output_tokens_details: { reasoning_tokens: 2 },
+          total_tokens: 27,
+        },
       },
     });
     await run;
     expect(usage).toEqual([42]);
+    expect(reportedUsage).toMatchObject([
+      {
+        totalTokens: 15,
+        inputTokenDetails: { cacheReadTokens: undefined, noCacheTokens: undefined },
+        outputTokenDetails: { reasoningTokens: undefined, textTokens: undefined },
+      },
+      {
+        totalTokens: 27,
+        inputTokenDetails: { cacheReadTokens: 0, noCacheTokens: 20 },
+        outputTokenDetails: { reasoningTokens: 2, textTokens: undefined },
+      },
+    ]);
+  });
+
+  test("observes completed responses without usage", async () => {
+    const { socket, agent } = fixture();
+    const observations: unknown[] = [];
+    agent.subscribe((event) => {
+      if (event.type === "model_usage") observations.push(event.usage);
+    });
+    const run = agent.prompt("question");
+    await socket.nextSend();
+    socket.created("r1");
+    socket.finished("r1", "answer");
+    await run;
+    expect(observations).toHaveLength(1);
+    expect(observations).toEqual([undefined]);
+  });
+
+  test("observes usage reported by a failed response", async () => {
+    const { socket, agent } = fixture();
+    const totals: (number | undefined)[] = [];
+    agent.subscribe((event) => {
+      if (event.type === "model_usage") totals.push(event.usage?.totalTokens);
+    });
+    const run = agent.prompt("question").catch(() => undefined);
+    await socket.nextSend();
+    socket.created("r1");
+    socket.emit({
+      type: "response.failed",
+      response: {
+        id: "r1",
+        status: "failed",
+        output: [],
+        error: { code: "server_error", message: "Failed model call" },
+        usage: { input_tokens: 12, output_tokens: 0, total_tokens: 12 },
+      },
+    });
+    await run;
+    expect(totals).toEqual([12]);
   });
 
   test("fails an uncorrelated steering acceptance without acknowledging the local input", async () => {

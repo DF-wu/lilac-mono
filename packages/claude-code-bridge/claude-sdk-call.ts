@@ -17,6 +17,7 @@ import {
   type ClaudeQuery,
 } from "@stanley2058/lilac-utils/claude-sdk";
 import { cloneMessage, upsertTextPart } from "@stanley2058/lilac-agent/agent-runtime-support";
+import { reportedModelUsage } from "@stanley2058/lilac-agent/reported-model-usage";
 import type {
   AiSdkModelCallInput,
   AiSdkModelCallResult,
@@ -323,6 +324,7 @@ export async function executeClaudeSdkCall(
     { id: string; kind: "text" | "thinking" | "tool"; name?: string }
   >();
   let usage: LanguageModelUsage | undefined;
+  let reportedUsage: LanguageModelUsage | undefined;
   let finishReason: AiSdkModelCallResult["finishReason"] = "stop";
   const start = () => {
     if (started) return;
@@ -433,6 +435,20 @@ export async function executeClaudeSdkCall(
         },
         outputTokenDetails: { textTokens: undefined, reasoningTokens: undefined },
       };
+      const { input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens } =
+        message.usage;
+      reportedUsage = reportedModelUsage(
+        {
+          ...usage,
+          raw: {
+            input_tokens,
+            output_tokens,
+            cache_read_input_tokens,
+            cache_creation_input_tokens,
+          },
+        },
+        "claude-code",
+      );
       finishReason = message.stop_reason === "max_tokens" ? "length" : "stop";
       return;
     }
@@ -587,6 +603,7 @@ export async function executeClaudeSdkCall(
     toolCalls: [],
     usage,
     totalUsage: usage,
+    reportedUsage,
     modelInputMessages: input.messages.map(cloneMessage),
   };
 }

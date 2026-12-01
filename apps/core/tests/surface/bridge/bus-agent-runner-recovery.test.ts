@@ -2842,7 +2842,11 @@ describe("native output runner durability", () => {
           const expected =
             answer === "NO_REPLY" ? [] : mode === "paragraph" ? ["First\n\n", "Last"] : [answer];
           expect(chunks).toEqual(expected);
-          expect(events.at(-1)?.payload).toEqual({ type: "terminal", state: "complete" });
+          expect(events.at(-1)?.payload).toMatchObject({
+            type: "terminal",
+            state: "complete",
+            usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, cacheReadTokens: 0 },
+          });
           const canonical = transcriptResultValue(
             nativeTranscripts.getRequestTranscript({ requestId: "native:output:test" }),
           );

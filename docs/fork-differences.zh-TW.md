@@ -52,6 +52,7 @@ skill 遷移未完成事項。Native 工具送訊息預設排隊投遞，不啟�
 
 | 領域 | 差異 | 使用入口 | 限制或注意事項 |
 | --- | --- | --- | --- |
+| Native 回覆用量 | 在助理回覆下顯示模型回報的輸入、輸出、快取用量與時間。網頁設定可依帳號開關顯示 | [回覆用量](./native-surface.md#reply-token-usage) | 舊回合保留原有資料。新增事件與回放欄位需同步更新 Core 和 Native 用戶端 |
 | Native 麥克風聽寫 | 瀏覽器錄音後直接呼叫設定的 OpenAI-compatible 轉錄服務，把可編輯的文字附加到目前草稿；可在鍵盤快捷鍵設定「按住聽寫」，放開即轉錄，預設未指派 | [聽寫設定](./native-surface.md#microphone-dictation) | 依瀏覽器中的安裝與帳號啟用。選填的服務權杖僅存於分頁記憶體。需要麥克風權限、可連線的服務與 CORS 許可 |
 | Native 對話錄製 | 將已提交的 Native 使用者訊息、可見的助理文字或已就緒的附件傳到管理者設定的 Discord webhook。Threaded 模式會為每段 Native 對話使用獨立的 Discord 子討論串 | [設定與投遞保證](./native-discord-mirror.md)、fork PR [#96](https://github.com/DF-wu/lilac-mono/pull/96) 與 [#103](https://github.com/DF-wu/lilac-mono/pull/103) | 預設停用。盡力投遞，只處理新訊息 |
 | Telegram surface | 新增 DM、group、forum topic ingress；streamed HTML output；cancel、reaction、command menu、inbound/outbound attachments、workflow cards/actions、same-surface tools，並參與跨 surface 的 conversation memory（每個 chat 或 topic 一個 indexed thread，受 `allowedChatIds` 管制） | [`telegram-surface.md`](./telegram-surface.md)、fork PR [#45](https://github.com/DF-wu/lilac-mono/pull/45)、[#75](https://github.com/DF-wu/lilac-mono/pull/75) | 預設停用；僅 long polling；history 來自 local SQLite index |

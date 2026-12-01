@@ -3,6 +3,22 @@ import { z } from "zod";
 const id = z.string().min(1);
 const position = z.number().int().nonnegative();
 
+const nativeTerminalUsageSchema = z.strictObject({
+  inputTokens: position.optional(),
+  outputTokens: position.optional(),
+  totalTokens: position.optional(),
+  cacheReadTokens: position.optional(),
+  cacheWriteTokens: position.optional(),
+  noCacheTokens: position.optional(),
+  reasoningTokens: position.optional(),
+  textTokens: position.optional(),
+  firstTextMs: position.optional(),
+  durationMs: position.optional(),
+  tokensPerSecond: z.number().nonnegative().optional(),
+  cacheHitRate: z.number().min(0).max(1).optional(),
+  partial: z.boolean().optional(),
+});
+
 export const nativeOutputFrontierSchema = z.strictObject({ ordinal: position, position });
 export type NativeOutputFrontier = z.output<typeof nativeOutputFrontierSchema>;
 
@@ -71,6 +87,7 @@ export const nativeOutputPayloadSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("terminal"),
     state: z.enum(["complete", "failed", "canceled"]),
+    usage: nativeTerminalUsageSchema.optional(),
   }),
 ]);
 

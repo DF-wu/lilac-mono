@@ -324,6 +324,15 @@ Old-message selection and storage retention are separate settings:
 them. Replay history has its own bounded retention; an expired replay cursor replaces the visible
 window and leaves older history available for hydration.
 
+### Reply token usage
+
+Select the information icon under an assistant reply to see its token counts, cache usage, time to
+first text, and average output speed. Average output speed includes model and tool waits during the
+run. A dash means the provider did not report that field. Older replies may have no summary.
+
+Under Settings > Thread, turn off **Show token usage** to hide the icon. The preference defaults to
+on and is saved for your account in the current browser.
+
 ## Conversation links
 
 Use **Copy link** in a native conversation card's context menu, or right-click a native or Discord

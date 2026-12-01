@@ -843,10 +843,10 @@ export async function createNativeRuntime(options: NativeRuntimeOptions) {
         publisher.reset(nextAttemptId, stepId, textOnly);
         reply.reset(nextAttemptId, stepId);
       },
-      terminal: async (state: Parameters<NativeOutputPublisher["terminal"]>[0]) => {
+      terminal: async (...args: Parameters<NativeOutputPublisher["terminal"]>) => {
         if (activeOutputs.get(input.requestId) === active) activeOutputs.delete(input.requestId);
-        await snapshotPreviews(state);
-        return publisher.terminal(state);
+        await snapshotPreviews(args[0]);
+        return publisher.terminal(...args);
       },
     };
   }

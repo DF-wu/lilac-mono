@@ -1,13 +1,25 @@
 import { expect, test } from "bun:test";
 import {
+  CACHE_PROJECTION_VERSION,
   MemoryNativeCache,
   type CachePatch,
   type CacheScope,
+  type CachedSlot,
 } from "../../../../packages/client/src";
 import { assertCompatible, loadCompatValidators } from "../helpers/client-compat";
+import { cachePatchSchema, cacheRowSchema } from "../helpers/client-compat-schemas";
 import { startE2E } from "./harness";
 
-test("previous-release clients decode real Core replies, events and cache writes", async () => {
+function previousReleaseSlots(slots: CachedSlot[]): CachedSlot[] {
+  return slots.map((cached) => {
+    if (cached.slot.kind !== "ready") return cached;
+    const { usage: _usage, ...slot } = cached.slot;
+    return { ...cached, slot };
+  });
+}
+
+test("preserves previous-release Core replies and events and validates versioned cache writes", async () => {
+  expect(CACHE_PROJECTION_VERSION).toBe(4);
   const validators = await loadCompatValidators();
   const captured: { kind: string; payload: unknown }[] = [];
   const capture = (kind: string, payload: unknown) => {
@@ -181,6 +193,25 @@ test("previous-release clients decode real Core replies, events and cache writes
     "cacheRow",
   ])
     expect(kinds.has(kind), `Missing ${kind}; captured ${[...kinds].join(", ")}`).toBe(true);
-  for (const { kind, payload } of captured) assertCompatible(validators, kind, payload);
+  let sawCachedUsage = false;
+  for (const { kind, payload } of captured) {
+    // Projection v4 isolates the new usage field. Keep every shared cache field under the
+    // frozen strict check, and check the complete new projection against its current schemas.
+    if (kind === "cachePatch") {
+      const patch = cachePatchSchema.parse(payload);
+      assertCompatible(validators, kind, { ...patch, put: previousReleaseSlots(patch.put) });
+      continue;
+    }
+    if (kind === "cacheRow") {
+      const row = cacheRowSchema.parse(payload);
+      sawCachedUsage ||= row.slots.some(
+        ({ slot }) => slot.kind === "ready" && slot.usage !== undefined,
+      );
+      assertCompatible(validators, kind, { ...row, slots: previousReleaseSlots(row.slots) });
+      continue;
+    }
+    assertCompatible(validators, kind, payload);
+  }
+  expect(sawCachedUsage).toBe(true);
   expect(e2e.model.unhandled).toEqual([]);
 }, 120_000);
