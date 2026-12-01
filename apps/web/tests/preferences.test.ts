@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createPreferences } from "../src/preferences";
+import type { SpeechConfig } from "../src/speech";
 
 test("paste threshold persists per account and installation and rejects invalid values", () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -105,6 +106,68 @@ test("dictation destination/model are scoped; the personal token is never persis
     expect(createPreferences(scope).getState().asrEndpoint).toBe("");
   } finally {
     if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});
+
+test("speech preferences persist for the same account and installation without the API key", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    },
+  });
+  try {
+    const scope = { installationId: "fixture", principalId: "owner" };
+    const store = createPreferences(scope);
+    const defaults: SpeechConfig = {
+      endpoint: "",
+      token: "",
+      model: "",
+      voice: "alloy",
+      speed: "1",
+      format: "mp3",
+      instructions: "",
+    };
+    expect(store.getState().speech).toEqual(defaults);
+    const options = {
+      model: "provider/speech",
+      voice: "narrator",
+      speed: "1.25",
+      format: "wav",
+      instructions: "Speak clearly.",
+    } as const;
+    const endpoint = "https://speech.example.test/v1";
+    const key = "synthetic-speech-key";
+    store.getState().setSpeechEndpoint(endpoint);
+    store.getState().setSpeechToken(key);
+    store.getState().setSpeechOptions(options);
+    expect(store.getState().speech).toEqual({ endpoint, token: key, ...options });
+    const configured = store.getState().speech;
+    store.getState().setAnimation("slow");
+    store.getState().setSpeechEndpoint(endpoint);
+    store.getState().setSpeechOptions(options);
+    expect(store.getState().speech).toBe(configured);
+    expect(createPreferences(scope).getState().speech).toEqual({ endpoint, token: "", ...options });
+    expect(createPreferences({ ...scope, principalId: "participant" }).getState().speech).toEqual(
+      defaults,
+    );
+    expect(createPreferences({ ...scope, installationId: "other" }).getState().speech).toEqual(
+      defaults,
+    );
+    expect(store.getState().asrEndpoint).toBe("");
+    expect(store.getState().asrToken).toBe("");
+
+    store.getState().setSpeechEndpoint("https://another.example.test/custom/speech");
+    expect(store.getState().speech.token).toBe("");
+    store.getState().setSpeechEndpoint("https://user:synthetic-speech-key@example.test/v1");
+    expect(createPreferences(scope).getState().speech.endpoint).toBe("");
+    expect([...values.values()].join(" ")).not.toContain(key);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
     else Reflect.deleteProperty(globalThis, "localStorage");
   }
 });

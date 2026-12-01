@@ -3,8 +3,11 @@ import { createStore } from "zustand/vanilla";
 import type { CacheScope } from "@stanley2058/lilac-client";
 import { validateDictationEndpoint } from "./dictation";
 import { PASTED_TEXT_ATTACHMENT_MIN_LENGTH } from "./pasted-file";
+import { speechDefaults, speechFormats, validateSpeechEndpoint, type SpeechConfig } from "./speech";
 
 export type AnimationSpeed = "off" | "fast" | "slow";
+
+type SpeechOptions = Omit<SpeechConfig, "endpoint" | "token">;
 
 function parsePasteThreshold(value: string): number | undefined {
   if (!/^\d+$/.test(value)) return undefined;
@@ -24,6 +27,7 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
   });
   const asrKey = `lilac-dictation-v1:${scopeKey}`;
   const pasteKey = `lilac-paste-threshold-v1:${scopeKey}`;
+  const speechKey = `lilac-speech-v1:${scopeKey}`;
   const read = (key: string, fallback: string) =>
     Result.try({
       try: () => localStorage.getItem(key),
@@ -34,6 +38,11 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
       try: () => localStorage.setItem(key, value),
       catch: () => "Storage unavailable",
     }).match({ ok: () => {}, err: () => {} });
+  const readSpeech = (field: keyof SpeechOptions | "endpoint", fallback: string) =>
+    read(`${speechKey}:${field}`, fallback);
+  const speechEndpoint = readSpeech("endpoint", "");
+  const speechFormat = readSpeech("format", speechDefaults.format);
+
   return createStore<{
     animation: AnimationSpeed;
     setAnimation: (animation: AnimationSpeed) => void;
@@ -45,6 +54,10 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
     setAsrEndpoint: (value: string) => void;
     setAsrModel: (value: string) => void;
     setAsrToken: (value: string) => void;
+    speech: SpeechConfig;
+    setSpeechEndpoint: (value: string) => void;
+    setSpeechToken: (value: string) => void;
+    setSpeechOptions: (patch: Partial<SpeechOptions>) => void;
   }>((set, get) => ({
     animation,
     pasteThreshold: parsePasteThreshold(read(pasteKey, "")) ?? PASTED_TEXT_ATTACHMENT_MIN_LENGTH,
@@ -69,6 +82,43 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
     },
     setAsrToken(value) {
       set({ asrToken: value });
+    },
+    speech: {
+      endpoint: speechEndpoint && !validateSpeechEndpoint(speechEndpoint) ? speechEndpoint : "",
+      token: "",
+      model: readSpeech("model", speechDefaults.model),
+      voice: readSpeech("voice", speechDefaults.voice),
+      speed: readSpeech("speed", speechDefaults.speed),
+      format: speechFormats.find((format) => format === speechFormat) ?? speechDefaults.format,
+      instructions: readSpeech("instructions", speechDefaults.instructions),
+    },
+    setSpeechEndpoint(value) {
+      const { speech } = get();
+      if (value === speech.endpoint) return;
+      set({ speech: { ...speech, endpoint: value, token: "" } });
+      save(`${speechKey}:endpoint`, value && !validateSpeechEndpoint(value) ? value : "");
+    },
+    setSpeechToken(value) {
+      const { speech } = get();
+      if (value === speech.token) return;
+      set({ speech: { ...speech, token: value } });
+    },
+    setSpeechOptions(patch) {
+      const { speech } = get();
+      const next = {
+        ...speech,
+        model: patch.model ?? speech.model,
+        voice: patch.voice ?? speech.voice,
+        speed: patch.speed ?? speech.speed,
+        format: patch.format ?? speech.format,
+        instructions: patch.instructions ?? speech.instructions,
+      };
+      const changed = (["model", "voice", "speed", "format", "instructions"] as const).filter(
+        (field) => next[field] !== speech[field],
+      );
+      if (changed.length === 0) return;
+      for (const field of changed) save(`${speechKey}:${field}`, next[field]);
+      set({ speech: next });
     },
     setAnimation(value) {
       set({ animation: value });

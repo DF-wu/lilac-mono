@@ -53,6 +53,7 @@ skill 遷移未完成事項。Native 工具送訊息預設排隊投遞，不啟�
 | 領域 | 差異 | 使用入口 | 限制或注意事項 |
 | --- | --- | --- | --- |
 | Native 麥克風聽寫 | 瀏覽器錄音後直接呼叫設定的 OpenAI-compatible 轉錄服務，把可編輯的文字附加到目前草稿；可在鍵盤快捷鍵設定「按住聽寫」，放開即轉錄，預設未指派 | [聽寫設定](./native-surface.md#microphone-dictation) | 依瀏覽器中的安裝與帳號啟用。選填的服務權杖僅存於分頁記憶體。需要麥克風權限、可連線的服務與 CORS 許可 |
+| Native 訊息朗讀 | 在對話工具列選取訊息後，由瀏覽器直接呼叫使用者設定的 OpenAI-compatible 語音服務並播放音訊 | [朗讀設定](./native-surface.md#read-aloud) | 依瀏覽器中的安裝與帳號啟用。服務須允許 Native 網頁的來源。選填的 API 金鑰僅存於分頁記憶體 |
 | Native 對話錄製 | 將已提交的 Native 使用者訊息、可見的助理文字或已就緒的附件傳到管理者設定的 Discord webhook。Threaded 模式會為每段 Native 對話使用獨立的 Discord 子討論串 | [設定與投遞保證](./native-discord-mirror.md)、fork PR [#96](https://github.com/DF-wu/lilac-mono/pull/96) 與 [#103](https://github.com/DF-wu/lilac-mono/pull/103) | 預設停用。盡力投遞，只處理新訊息 |
 | Telegram surface | 新增 DM、group、forum topic ingress；streamed HTML output；cancel、reaction、command menu、inbound/outbound attachments、workflow cards/actions、same-surface tools，並參與跨 surface 的 conversation memory（每個 chat 或 topic 一個 indexed thread，受 `allowedChatIds` 管制） | [`telegram-surface.md`](./telegram-surface.md)、fork PR [#45](https://github.com/DF-wu/lilac-mono/pull/45)、[#75](https://github.com/DF-wu/lilac-mono/pull/75) | 預設停用；僅 long polling；history 來自 local SQLite index |
 | OpenAI-compatible image provider | `generate.image` 跟隨 upstream 的 script runner（commit [`05115838`](https://github.com/stanley2058/lilac-mono/commit/05115838)）；設定 `OPENAI_COMPATIBLE_BASE_URL` 時，本 fork 會把 operator 的 OpenAI-compatible endpoint 以 `openaiCompatible` 加入 script 的 `providers` global，並在 `image-generation` skill 加上 `openai-compatible.md` recipe（列出 models、處理 `b64_json` 或 `url` 結果的生成、帶檔名 multipart 的編輯，以及 new-api 注意事項）。先前的結構化工具與 `tools.generate.image` 路由已移除 | [`generate-image-openai-compatible.md`](./generate-image-openai-compatible.md) | 適用 upstream 的 script contract：restricted callers 會被拒絕、由 provider 驗證請求，provider 之間不會 fallback |
@@ -159,6 +160,7 @@ Telegram 是目前最大的 fork-only product delta。已實作的主要路徑�
 | 功能 | Fork 自有模組 | Upstream 接縫 |
 | --- | --- | --- |
 | Native 麥克風聽寫 | `apps/web/src/dictation.ts`、`components/DictationButton.tsx`、`components/DictationSettings.tsx`、`tests/dictation.test.ts`、`tests/dictation-shortcut.browser.cjs` | Keybindings 管理按住聽寫與舊設定相容性；Chat 與 Composer 管理取消和送出，編輯器插入文字，Preferences 管理依安裝與帳號隔離的設定及分頁內的服務權杖 |
+| Native 訊息朗讀 | `apps/web/src/speech.ts` 負責語音請求與播放，`components/SpeechSettings.tsx` 顯示帳號設定 | 對話工具列提供朗讀按鈕，Chat 管理播放的起訖，Preferences 依安裝與帳號儲存網址與選項，並把 API 金鑰留在分頁記憶體 |
 | Native 對話錄製 | `apps/core/src/surface/native/discord-mirror*.ts` 處理觀察、webhook 投遞、子討論串路由和附件選擇 | Native runtime 啟用 recorder。`NativeStore` 管理已提交的顯示事件與持久化的子討論串保留紀錄 |
 | HEIF 模型輸入 | `apps/core/src/resource/heif-model-image.ts` 負責有限制的轉換 | Resource service、既有訊息與對話摘要的載入流程保留原檔，並準備模型用的圖片 |
 | Native 瀏覽器快取 | `apps/web/src/cache.ts` 與相關測試 | IndexedDB 寫入交易控制存取順序與淘汰 |

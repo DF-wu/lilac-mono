@@ -7,6 +7,7 @@ import {
   ContextMenuItem,
 } from "./ui/context-menu";
 import { AddReaction, MessageReactions } from "./MessageReactions";
+import { ReadAloud } from "./ReadAloud";
 import { CopyReferenceButton, copyReferenceLink, useConversation } from "./ConversationReference";
 import {
   Activity,
@@ -743,6 +744,7 @@ export function TurnMessages({
         showAvatar={showAvatar}
         showControls={showControls}
         copyText={message.id === finalMessageId ? finalText : undefined}
+        speechGroup={message.id === finalMessageId ? messages : undefined}
         copyParts={
           message.id === finalMessageId
             ? [...messages.flatMap((item) => item.parts), ...(extraCopyParts ?? [])]
@@ -1082,6 +1084,7 @@ export const MessageBody = memo(function MessageBody(
     showControls?: boolean;
     copyText?: string;
     copyParts?: readonly DisplayPart[];
+    speechGroup?: readonly DisplayMessage[];
     trailingAttachments?: readonly ResourcePart[];
     className?: string;
     renderKey?: string;
@@ -1347,6 +1350,7 @@ export const MessageBody = memo(function MessageBody(
             >
               {self ? time : copy}
               <AddReaction messageId={message.id} items={reactions} disabled={props.optimistic} />
+              {props.optimistic ? null : <ReadAloud message={message} group={props.speechGroup} />}
               {self ? props.controls : null}
               {self ? copy : time}
               {copyError ? <span role="status">{copyError}</span> : null}

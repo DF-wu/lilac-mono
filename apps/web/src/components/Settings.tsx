@@ -1,6 +1,7 @@
 import { KeybindingsSettings } from "./KeybindingsSettings";
 import { NotificationSettings } from "./NotificationSettings";
 import { DictationSettings } from "./DictationSettings";
+import { SpeechSettings } from "./SpeechSettings";
 import { ComposerSettings } from "./ComposerSettings";
 import type { SettingsTab } from "../router";
 import { useWorkspace } from "../workspace-context";
@@ -209,6 +210,7 @@ export function Settings({
                 <NotificationSettings preferences={notifications} />
                 <ComposerSettings preferences={preferences} />
                 <DictationSettings preferences={preferences} />
+                <SpeechSettings preferences={preferences} />
                 <h2>Access</h2>
                 <dl className="settings-account grid gap-4 mb-6">
                   <div>
