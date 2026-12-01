@@ -183,6 +183,9 @@ Telegram 是目前最大的 fork-only product delta。已實作的主要路徑�
 
 ## Branch 政策
 
+以 [開發生命週期與收尾規則](../DEVELOPMENT.md#change-lifecycle-and-closeout) 為準，統一規範
+changelog 更新、正式文件歸檔、tag，以及 branch/worktree 的安全清理。
+
 `main` 是唯一的長期分支：upstream `main` 加上本 fork 的功能，且永遠保持綠燈。其他分支都是短命的，透過 pull request 合入。乾淨的自動 upstream 候選分支是例外：完整 CI（含 upstream-footprint job）先跑過，再將 `main` 快轉至已存在的候選 commit；只有 Git 衝突才開同步 PR。
 
 | 前綴 | 用途 | 生命週期 |
@@ -191,12 +194,13 @@ Telegram 是目前最大的 fork-only product delta。已實作的主要路徑�
 | `automation/sync-upstream` | Upstream 衝突 PR，由人工解決與 review | 後續衝突流程會在沒有開啟中的 review PR 且分支 tip 已合入基線時回收 |
 | `feat/`、`fix/`、`refactor/`、`docs/`、`test/` | 一個分支一件事，以改動內容命名（`feat/telegram-forum-topics`） | PR 合併後刪除 |
 | `archive/<舊分支名>`（tag，不是 branch） | 已退役、commits 不在 `main` 但日後可能要查閱的工作 | 永久保留；不再從它開新工作 |
+| `milestone/YYYY-MM-DD-short-name`（tag，不是 branch） | `main` 上經驗證的重要里程碑，annotation 記錄成果與 PR | 永久保留；一般 PR 不必打 tag |
 
 規則：
 
-- 不再使用 `backup/`、`dep/`、`pr/`、`review-*` 分支。rebase 前的安全點用 tag 或 stash；對 upstream 開 PR 的分支，在 upstream 接受或拒絕後即刪除。
-- 人工維護的主題分支在合併後刪除。用 `git branch --merged origin/main` 與 `git cherry origin/main <branch>` 檢查是否仍有未合入的內容。自動分支的生命週期見[上游同步說明](./upstream-sync.md)。
-- Worktree 比照辦理：一個進行中的分支對應一個 worktree，分支刪除時一併移除。
+- 不再使用 `backup/`、`dep/`、`pr/`、`review-*` 分支。rebase 前的安全點用 tag 或 stash。Upstream PR 關閉後，先確認 fork 已保留需要的成果，或將已 commit 的 tip 封存成 tag，再退役分支。
+- PR 合併後通過收尾檢查才刪除分支；`git branch --merged origin/main` 只是初步檢查，不能單獨判定 squash/rebase merge 或已有後續改動的分支可否刪除。 自動分支的生命週期見[上游同步說明](./upstream-sync.md)。
+- Worktree 比照辦理：一個進行中的分支對應一個 worktree；退役時只移除沒有 session 使用且乾淨的 worktree。
 - 2026-09-26 的整理將 22 個分支（其中一個是未 commit 的 worktree）封存為 `archive/*` tags，並刪除了 79 個本地與遠端分支；最後只留下 `main`。
 
 ## Upstream Sync Policy

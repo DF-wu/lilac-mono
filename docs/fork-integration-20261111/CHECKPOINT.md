@@ -1,5 +1,9 @@
 # Fork integration execution checkpoint
 
+> Historical status (2026-12-02): the follow-up [PR #102](https://github.com/DF-wu/catalina-mono/pull/102)
+> merged at `3201dfc08dcbc3dbeb6b27f4b0bf643dc861193d` on 2026-11-11. Open-work wording below records
+> the execution snapshot; it does not describe an active follow-up.
+
 The broad integration was merged externally in PR #101 by DF-wu at 2026-11-11T06:16:22Z. This agent did not merge or deploy. Remaining work is delivered in a separate open follow-up PR.
 
 - Original fork: `3c01ce2c29a66fa9be573f573c9865b7cb20c030`.

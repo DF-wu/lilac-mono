@@ -52,6 +52,9 @@
 
 | 文件 | 內容 |
 | --- | --- |
+| [`../DEVELOPMENT.md`](../DEVELOPMENT.md) | 開發指令與 PR 收尾規則：更新文件、清理 branch/worktree、保留里程碑 tag |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | 做過哪些改動、既有功能基線、PR/commit 依據，以及正式文件的入口 |
+| [`repository-maintenance-2026-12-02.md`](./repository-maintenance-2026-12-02.md) | 完整 PR 索引、歷史 report 最終狀態、里程碑與封存 tag，以及已驗證的分支清理紀錄 |
 | [`../AGENTS.md`](../AGENTS.md) | Repo commands、測試規則與 TypeScript conventions |
 | [`../DEVELOPMENT.md#remote-runner`](../DEVELOPMENT.md#remote-runner) | Core SSH tools 使用的原生 Rust runner：建置、工具鏈與一致性測試 |
 | [`agents/issue-tracker.md`](./agents/issue-tracker.md) | 以本地 Markdown 追蹤開放與延後工作的方式，以及何時移除 issue 文件 |

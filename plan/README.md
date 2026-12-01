@@ -5,6 +5,9 @@ config upgrades belong in `docs/core-config-migrations.md`; persisted-data, wire
 consequences belong in `MIGRATIONS.md`. Completed and superseded plans are removed after their durable
 facts are incorporated into those documents and remain available in Git history.
 
+Before removing a completed plan, add its outcome, durable-document links, and PR/commit reference to
+[CHANGELOG.md](../CHANGELOG.md), following [development closeout](../DEVELOPMENT.md#change-lifecycle-and-closeout).
+
 ## Active
 
 - [Repository audit fixes (2026-11)](audit-2026-11.md): approved fixes from the November audit, split
