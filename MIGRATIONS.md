@@ -281,6 +281,14 @@ by installation and principal; canonical conversation history remains on the ser
 conversation views after upgrading. Old standalone terminal binaries and their credential/cache files
 are no longer used; run the container-local operator console and remove obsolete local files if unwanted.
 
+Native terminal events, saved turns, and live turn-state changes may include a reply's token usage.
+Existing turns remain readable without backfill. Older Core versions reject turns and unprocessed
+events that include the added field. Update Core and native clients together. Replay cache projection
+4 stores the optional usage object under a new browser cache key. The client fetches a fresh replay
+window after upgrade. Drafts and other account-scoped preferences keep their existing keys. Web stores
+the display preference under `lilac-show-token-usage-v1` for the current installation and account in
+this browser. Missing, invalid, or unavailable storage defaults to showing usage.
+
 Native schema migrations run automatically. The current schema is 8:
 
 - Schema 1 establishes the native store. Record additions include deployment settings, DMs,

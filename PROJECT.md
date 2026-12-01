@@ -9,7 +9,9 @@ Catalina Mono extends Core with a Telegram surface, an OpenAI-compatible provide
 Current behavior is authoritative in production source, wire schemas, persisted codecs, `scripts/architecture/manifest.ts`, and root `package.json` scripts. This guide summarizes those contracts; it does not replace them.
 
 - `README.md` covers installation, personalization, everyday use, and documentation routing.
-- `DEVELOPMENT.md` covers source setup, development commands, builds, and checks.
+- `DEVELOPMENT.md` covers source setup, development commands, builds, checks, and PR/branch/tag closeout.
+- `CHANGELOG.md` indexes change outcomes, their PR/commit references, and durable documentation;
+  historical entries do not define current behavior.
 - `PROJECT.md` is the durable current-system and ownership guide.
 - `AGENTS.md` defines repository-wide working constraints.
 - `docs/core-config.md` explains schema-backed Core configuration documentation, and

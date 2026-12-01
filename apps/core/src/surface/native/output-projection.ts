@@ -250,13 +250,22 @@ function resetAttempt(
 function settleTurn(
   slot: ReadyTurnSlot,
   event: NativeOutputEvent,
-  state: "complete" | "failed" | "canceled",
+  payload: Extract<NativeOutputPayload, { type: "terminal" }>,
 ): ProjectedTurn {
   const settledAt = Math.floor(event.occurredAt);
+  const { state, usage } = payload;
+  const usageField = usage === undefined ? {} : { usage };
   return {
-    slot: { ...slot, state, settledAt },
+    slot: { ...slot, state, settledAt, ...usageField },
     changes: [
-      { kind: "turn-state", turnId: slot.turnId, position: slot.position, state, settledAt },
+      {
+        kind: "turn-state",
+        turnId: slot.turnId,
+        position: slot.position,
+        state,
+        settledAt,
+        ...usageField,
+      },
     ],
   };
 }
@@ -266,7 +275,7 @@ function projectEvent(slot: ReadyTurnSlot, event: NativeOutputEvent): ProjectedT
   const payload = event.payload;
   if (payload.type === "model") return { slot, changes: [] };
   if (payload.type === "reset") return resetAttempt(slot, event, payload);
-  if (payload.type === "terminal") return settleTurn(slot, event, payload.state);
+  if (payload.type === "terminal") return settleTurn(slot, event, payload);
   const startedAt = slot.startedAt ?? Math.floor(event.occurredAt);
   let projection: ProjectedTurn =
     slot.startedAt === undefined
@@ -453,7 +462,7 @@ function rollbackToFrontier(
     });
     messages.push({ ...provenance, parts });
   }
-  const { settledAt: _settledAt, ...runningSlot } = output.slot;
+  const { settledAt: _settledAt, usage: _usage, ...runningSlot } = output.slot;
   return {
     slot: { ...runningSlot, state: "running" },
     changes: [

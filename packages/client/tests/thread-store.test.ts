@@ -43,6 +43,24 @@ function initial(): NativeThreadStore {
 }
 
 describe("NativeThreadStore", () => {
+  test("a recovery reset clears terminal usage before the next attempt starts", () => {
+    const store = new NativeThreadStore();
+    store.replay({
+      kind: "window",
+      checkpoint: checkpoint(),
+      slots: [{ ...ready(0), state: "complete", usage: { inputTokens: 50 } }],
+    });
+    expect(store.get("slot_0")).toMatchObject({ usage: { inputTokens: 50 } });
+    expect(
+      store.update({
+        checkpoint: checkpoint(2),
+        changes: [{ kind: "turn-state", turnId: "turn_0", position: 0, state: "running" }],
+      }),
+    ).toBe("applied");
+    expect(store.get("slot_0")).toMatchObject({ state: "running" });
+    expect(store.get("slot_0")).not.toHaveProperty("usage");
+  });
+
   test("out-of-order hydration preserves newer live data and partial coverage", () => {
     const store = initial();
     store.update({
@@ -379,7 +397,7 @@ describe("cache and catalog", () => {
 });
 
 test("projection keys discard earlier projection records while scope keys stay stable", () => {
-  expect(JSON.parse(cacheProjectionKey(scope))).toEqual(["install", "owner", 1, 3]);
+  expect(JSON.parse(cacheProjectionKey(scope))).toEqual(["install", "owner", 1, 4]);
   expect(JSON.parse(cacheScopeKey(scope))).toEqual(["install", "owner", 1, 1]);
 });
 test("an invalid fragment publishes a restart cursor", () => {

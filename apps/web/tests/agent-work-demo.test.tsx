@@ -145,6 +145,37 @@ function renderStage(id: string, override?: ReadyTurnSlot) {
   );
 }
 
+test("shows token usage once beside the last nonempty reply", () => {
+  const slot = agentWorkStages.find((stage) => stage.id === "complete")!.frames[0]!;
+  const html = renderStage("complete", {
+    ...slot,
+    messages: [
+      ...slot.messages,
+      {
+        id: "empty",
+        role: "assistant",
+        metadata: { phase: "final" },
+        parts: [{ type: "text", text: " " }],
+      },
+    ],
+  });
+  expect(html.match(/aria-label="Token usage"/gu) ?? []).toHaveLength(1);
+  const final = html.slice(
+    html.indexOf('data-message-id="demo_final"'),
+    html.indexOf('data-message-id="empty"'),
+  );
+  expect(final).toContain('aria-label="Copy message"');
+  expect(final).toContain('aria-label="Token usage"');
+});
+
+test("keeps partial usage beside the stopped status when no final reply exists", () => {
+  const html = renderStage("canceled");
+  expect(html.match(/aria-label="Token usage"/gu) ?? []).toHaveLength(1);
+  expect(html.slice(html.indexOf('data-ui="turn-status"'))).toMatch(
+    /Stopped.*aria-label="Token usage"/u,
+  );
+});
+
 test("subagents retain activity identity as results arrive and settle under the parent", () => {
   const stages = ["subagents-working", "subagents-results", "subagents-complete"];
   const expectedStates: ("running" | "complete")[][] = [

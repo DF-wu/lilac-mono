@@ -104,6 +104,25 @@ function fixture(frames: SDKMessage[]) {
 }
 
 describe("direct Claude SDK execution", () => {
+  test.each([undefined, 0])("preserves reported cache reads of %s", async (cacheReadTokens) => {
+    const f = fixture([
+      frame({
+        ...result(),
+        usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: cacheReadTokens },
+      }),
+    ]);
+    const output = await executeClaudeSdkCall(f.input);
+
+    expect(output.reportedUsage).toEqual({
+      inputTokens: 10,
+      outputTokens: 5,
+      totalTokens: 15,
+      inputTokenDetails: { noCacheTokens: 10, cacheReadTokens, cacheWriteTokens: undefined },
+      outputTokenDetails: { reasoningTokens: undefined, textTokens: undefined },
+    });
+    expect(output.totalUsage.inputTokenDetails.cacheReadTokens).toBe(0);
+  });
+
   test.each([true, false])(
     "gates Claude skip permission on the full assistant batch, sibling=%s",
     async (sibling) => {

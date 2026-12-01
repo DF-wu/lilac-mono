@@ -1,5 +1,9 @@
 # Fork integration and follow-up to PR #101
 
+> Historical status (2026-12-02): the follow-up [PR #102](https://github.com/DF-wu/catalina-mono/pull/102)
+> merged at `3201dfc08dcbc3dbeb6b27f4b0bf643dc861193d` on 2026-11-11. Open-work wording below records
+> the execution snapshot; it does not describe an active follow-up.
+
 This report accounts for the November upstream integration and the remaining fixes delivered by its follow-up PR. [PR #101](https://github.com/DF-wu/lilac-mono/pull/101) was merged externally by DF-wu at 2026-11-11T06:16:22Z while this work was running. This agent did not merge or deploy it. The follow-up preserves that main and adds the reviewed fixes, regression coverage, delivery verification, and offline migration boundary. Operator model configuration, aliases, presets, and `agentCanSelect` remain unchanged.
 
 The integration retains F01–F23 through current upstream owners and narrow fork adapters. [PATH-INVENTORY.md](PATH-INVENTORY.md) accounts for every path; [UPSTREAM-COMMITS.md](UPSTREAM-COMMITS.md) lists all upstream commits; [REVIEW.md](REVIEW.md) records independent findings and fixes. [VERIFICATION.md](VERIFICATION.md) and the follow-up PR identify verification evidence and the exact final tested commit.

@@ -43,7 +43,11 @@ function deferred() {
   return { promise, resolve };
 }
 
-function textStream(id: string, text: string) {
+type ModelStream = Awaited<ReturnType<MockLanguageModelV4["doStream"]>>["stream"];
+type ModelStreamPart = ModelStream extends ReadableStream<infer Part> ? Part : never;
+type ModelStreamUsage = Extract<ModelStreamPart, { type: "finish" }>["usage"];
+
+function textStream(id: string, text: string, usage: ModelStreamUsage = zeroUsage()) {
   return {
     stream: simulateReadableStream({
       chunks: [
@@ -53,12 +57,86 @@ function textStream(id: string, text: string) {
         {
           type: "finish" as const,
           finishReason: { unified: "stop" as const, raw: "stop" },
-          usage: zeroUsage(),
+          usage,
         },
       ],
     }),
   };
 }
+
+describe("AiSdkPiAgent model response usage", () => {
+  it("distinguishes Claude Code's absent usage from reported zero cache reads", async () => {
+    for (const raw of [
+      undefined,
+      { input_tokens: 12, output_tokens: 2, cache_read_input_tokens: 0 },
+    ]) {
+      const model = new MockLanguageModelV4({
+        provider: "claude-code",
+        doStream: async () =>
+          textStream("answer", "done", {
+            ...zeroUsage(),
+            ...(raw === undefined
+              ? {}
+              : {
+                  raw,
+                  inputTokens: { total: 12, noCache: 12, cacheRead: 0, cacheWrite: 0 },
+                  outputTokens: { total: 2, reasoning: undefined, text: undefined },
+                }),
+          }),
+      });
+      const agent = new AiSdkPiAgent({ system: "test", model });
+      const observed: unknown[] = [];
+      agent.subscribe((event) => {
+        if (event.type === "model_usage") observed.push(event.usage);
+      });
+      await agent.prompt("question");
+      expect(observed).toHaveLength(1);
+      if (raw === undefined) {
+        expect(observed[0]).toBeUndefined();
+      } else {
+        expect(observed[0]).toMatchObject({
+          inputTokenDetails: { cacheReadTokens: 0, cacheWriteTokens: undefined },
+        });
+      }
+    }
+  });
+
+  it.each([
+    ["openai.chat", { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15 }],
+    [
+      "google.generative-ai",
+      { promptTokenCount: 12, candidatesTokenCount: 3, totalTokenCount: 15 },
+    ],
+  ] as const)(
+    "keeps %s field coverage and suppresses derived text tokens",
+    async (provider, raw) => {
+      const model = new MockLanguageModelV4({
+        provider,
+        doStream: async () =>
+          textStream("answer", "done", {
+            inputTokens: { total: 12, noCache: 12, cacheRead: 0, cacheWrite: undefined },
+            outputTokens: { total: 3, text: 3, reasoning: 0 },
+            raw,
+          }),
+      });
+      const agent = new AiSdkPiAgent({ system: "test", model });
+      const observed: unknown[] = [];
+      agent.subscribe((event) => {
+        if (event.type === "model_usage") observed.push(event.usage);
+      });
+      await agent.prompt("question");
+      expect(observed).toMatchObject([
+        {
+          inputTokens: 12,
+          outputTokens: 3,
+          totalTokens: 15,
+          inputTokenDetails: { cacheReadTokens: undefined, noCacheTokens: undefined },
+          outputTokenDetails: { reasoningTokens: undefined, textTokens: undefined },
+        },
+      ]);
+    },
+  );
+});
 
 function retryableApiCallError(): APICallError {
   return new APICallError({

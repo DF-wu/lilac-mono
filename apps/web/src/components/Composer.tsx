@@ -711,22 +711,6 @@ export const Composer = memo(function Composer(props: ComposerProps) {
             <ALargeSmall className="size-5" />
           </IconButton>
           <span ref={setFormattingSlot} className="composer-formatting-slot contents" />
-          {(props.dictationPreferences ?? workspace?.preferences) ? (
-            <DictationButton
-              ref={dictation}
-              preferences={(props.dictationPreferences ?? workspace?.preferences)!}
-              documentKey={props.documentKey}
-              replacement={props.replacement}
-              disabled={
-                disabled ||
-                !!props.dictationDisabled ||
-                !!props.submitting ||
-                !!props.loadingDraft ||
-                !editorReady
-              }
-              onText={(value) => input.current?.appendDictation(value)}
-            />
-          ) : null}
           <ModelSelector
             client={client}
             reasoning={props.reasoning}
@@ -768,6 +752,22 @@ export const Composer = memo(function Composer(props: ComposerProps) {
             >
               <Square />
             </IconButton>
+          ) : null}
+          {(props.dictationPreferences ?? workspace?.preferences) ? (
+            <DictationButton
+              ref={dictation}
+              preferences={(props.dictationPreferences ?? workspace?.preferences)!}
+              documentKey={props.documentKey}
+              replacement={props.replacement}
+              disabled={
+                disabled ||
+                !!props.dictationDisabled ||
+                !!props.submitting ||
+                !!props.loadingDraft ||
+                !editorReady
+              }
+              onText={(value) => input.current?.appendDictation(value)}
+            />
           ) : null}
           <IconButton
             label={sendLabel}

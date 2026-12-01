@@ -206,6 +206,20 @@ export function DictationButton({
   const label = recording ? "Stop dictation" : "Start dictation";
   return (
     <span ref={controls} className="contents">
+      {busy ? (
+        <>
+          <span role="status" className="truncate text-xs text-muted-foreground">
+            {statusText[state]}
+          </span>
+          <IconButton
+            label="Cancel dictation"
+            className="rounded-full"
+            onClick={() => dictation.cancel()}
+          >
+            <X />
+          </IconButton>
+        </>
+      ) : null}
       <IconButton
         label={label}
         shortcut="holdToDictate"
@@ -224,20 +238,6 @@ export function DictationButton({
       >
         {recording ? <Square className="text-destructive" /> : <Mic />}
       </IconButton>
-      {busy ? (
-        <>
-          <span role="status" className="truncate text-xs text-muted-foreground">
-            {statusText[state]}
-          </span>
-          <IconButton
-            label="Cancel dictation"
-            className="rounded-full"
-            onClick={() => dictation.cancel()}
-          >
-            <X />
-          </IconButton>
-        </>
-      ) : null}
     </span>
   );
 }

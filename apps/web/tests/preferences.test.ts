@@ -171,3 +171,36 @@ test("speech preferences persist for the same account and installation without t
     else Reflect.deleteProperty(globalThis, "localStorage");
   }
 });
+
+test("token usage visibility defaults on and persists per account and installation", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    },
+  });
+  try {
+    const scope = { installationId: "one", principalId: "owner" };
+    const store = createPreferences(scope);
+    expect(store.getState().showTokenUsage).toBe(true);
+    store.getState().setShowTokenUsage(false);
+    expect(store.getState().showTokenUsage).toBe(false);
+    expect(createPreferences(scope).getState().showTokenUsage).toBe(false);
+    expect(createPreferences({ ...scope, principalId: "reader" }).getState().showTokenUsage).toBe(
+      true,
+    );
+    expect(createPreferences({ ...scope, installationId: "two" }).getState().showTokenUsage).toBe(
+      true,
+    );
+    createPreferences(scope).getState().setShowTokenUsage(true);
+    expect(createPreferences(scope).getState().showTokenUsage).toBe(true);
+    for (const key of values.keys()) values.set(key, "invalid");
+    expect(createPreferences(scope).getState().showTokenUsage).toBe(true);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});

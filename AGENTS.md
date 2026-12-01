@@ -53,6 +53,14 @@ These rules apply to all tasks. Use the linked documents for detailed rules and 
 
 ## Work And Verification
 
+- Follow the change lifecycle and closeout rules in [DEVELOPMENT.md](DEVELOPMENT.md#change-lifecycle-and-closeout).
+  Every task PR, including agent-authored work, must update `CHANGELOG.md` and the relevant durable
+  documentation in the same change. Pure automated upstream imports use their merge history instead.
+- Before removing a completed plan or issue, move durable facts into the owning guides and preserve
+  its PR/commit reference in `CHANGELOG.md`. Record residual work in `plan/README.md`.
+- When authorized to merge, also perform and report closeout: verify the merged record, handle any
+  selected milestone tag, and clean up the merged branch and unused clean worktree. Preserve active
+  or uncommitted work; report pending cleanup with its owner.
 - Use focused tests and the typecheck for each changed workspace.
 - Run architecture checks when the change is in code that these checks control.
 - Run `bun run check` at least once against the final changes before every commit. Also run full

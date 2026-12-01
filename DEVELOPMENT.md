@@ -7,6 +7,81 @@ Read [PROJECT.md](PROJECT.md) for architecture and workspace ownership, and [AGE
 repository rules. The workspace packages live in `apps/*` and `packages/*`. Run the commands below from
 the repository root unless stated otherwise.
 
+## Change lifecycle and closeout
+
+Use this workflow in T3 Code and every other editor or agent. A merged PR is complete only when its
+outcome is discoverable and its branch has been handled. The PR author owns the record and documents;
+the person or agent performing the merge owns closeout.
+
+### Before merging
+
+1. Work on one short-lived branch per change (`feat/`, `fix/`, `refactor/`, `docs/`, `test/`, or
+   `chore/`). `main` is the only long-lived development branch.
+2. Add a concise entry to [CHANGELOG.md](CHANGELOG.md) in the same PR, including documentation-only
+   and maintenance changes. Describe the outcome, link its durable documentation, and include the PR
+   link once available. A source commit is an acceptable reference when no PR exists yet; do not invent
+   a PR number or merge date. Entries on an unmerged branch describe proposed work only.
+3. Update the existing document that owns the behavior. Usage and operation belong in the relevant
+   `docs/` guide; architecture and ownership in `PROJECT.md`; migrations in `MIGRATIONS.md` or
+   `docs/core-config-migrations.md`; current fork differences in `docs/fork-differences.md` and its
+   translation. Add new guides to both documentation indexes. The changelog links to these facts
+   rather than duplicating them.
+4. Incorporate durable decisions from completed plans/issues into those guides, preserve confirmed
+   residuals in [plan/README.md](plan/README.md), then remove obsolete plans/issues and repair links.
+   Link the PR or historical commit from the changelog so the original context remains recoverable.
+5. Run the required checks below and include their actual results and remaining limitations in the
+   PR. Use the [PR template](.github/pull_request_template.md) as the completion checklist.
+
+Pure automated upstream imports are recorded by their merge commits and the existing sync workflow;
+they do not require a changelog-only follow-up PR. Task-specific changes made during integration follow the
+normal recording rules. Summarize significant inherited changes when updating the relevant guides.
+
+### After merging
+
+1. Confirm the PR merged into the intended base and fetch the latest remote refs. Record the PR and
+   merge commit in the final handoff; verify the changelog and documentation reached `main`.
+2. If the task includes a selected milestone, create and push an annotated tag on the verified commit
+   in `main`. Use `milestone/YYYY-MM-DD-short-name`; describe the outcome and link the PR in its
+   annotation. Record the planned name in the PR's changelog entry before merging. Ordinary PRs need
+   no tag. Existing `build-*` release tags remain owned by the release workflow.
+3. Delete the merged remote feature branch after confirming its current tip is the merged PR head
+   and contains no later work. Remove its local worktree only when clean and no session is using it,
+   then delete the local branch. Leave `main`, active branches, dirty worktrees, and workflow-owned
+   sync branches alone; sync cleanup follows its workflow.
+4. Report the merge commit, tag (or none), and remote/local branch and worktree cleanup status. If
+   another session or unavailable checkout prevents cleanup, name the pending item and its owner.
+   Do not claim closeout finished while cleanup remains pending.
+
+Useful inspection commands before cleanup:
+
+```sh
+git fetch origin --prune
+git branch --merged origin/main
+git worktree list
+git status --short
+```
+
+Use `git branch -d <branch>` for ordinary local deletion. Squash/rebase merges may not appear in
+`--merged`; verify the merged PR, original head, and resulting changes before deleting anything.
+If safe deletion refuses, report it for explicit review rather than forcing deletion. A tag preserves
+committed history only; it cannot preserve uncommitted worktree files.
+During an explicitly requested retirement cleanup, a reviewed branch with unique commits may be
+deleted after its exact tip is preserved in a verified remote archive tag. Record both the original
+SHA and the retention tag, and leave attached worktrees intact until their owners confirm inactivity.
+
+### Retired work and history
+
+- Keep unfinished work on an active branch. For intentionally retired, unmerged work worth retaining,
+  use the existing `archive/<old-branch>` tag convention: annotate the committed tip with its purpose,
+  retirement reason, and PR/issue reference, push that tag, and verify it exists remotely before
+  removing the branch. Add a **Retired** changelog entry; do not describe it as shipped.
+- Do not accumulate `backup/`, `dep/`, `pr/`, or `review-*` branches as documentation. Tags are immutable
+  reference points; never move or overwrite an existing milestone or archive tag.
+- Keep recent entries newest first. At a selected milestone, group the included entries under its tag
+  and date in the same PR, retaining their PR links. Automatic build releases do not require another
+  documentation PR. Historical entries remain even if a feature is later removed; record that removal
+  separately and update the current guides.
+
 ## Set up the workspace
 
 Use the Bun version pinned in [package.json](package.json), then install dependencies once:

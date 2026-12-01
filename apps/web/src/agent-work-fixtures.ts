@@ -859,7 +859,25 @@ export const agentWorkStages: AgentWorkStage[] = [
     id: "complete",
     label: "Complete",
     description: "The final answer stays visible; prior work collapses into the work summary.",
-    frames: [turn([work, commentary, final], "complete")],
+    frames: [
+      {
+        ...turn([work, commentary, final], "complete"),
+        usage: {
+          inputTokens: 24_818,
+          outputTokens: 1_182,
+          totalTokens: 26_000,
+          cacheReadTokens: 19_456,
+          cacheWriteTokens: 1_024,
+          noCacheTokens: 4_338,
+          cacheHitRate: 19_456 / 24_818,
+          reasoningTokens: 384,
+          textTokens: 798,
+          firstTextMs: 1_200,
+          durationMs: 12_400,
+          tokensPerSecond: 1_182 / 12.4,
+        },
+      },
+    ],
   },
   {
     id: "attachments-complete",
@@ -1027,7 +1045,12 @@ export const agentWorkStages: AgentWorkStage[] = [
     id: "canceled",
     label: "Canceled",
     description: "A stopped run with completed work and partial commentary preserved.",
-    frames: [turn([work, commentary], "canceled")],
+    frames: [
+      {
+        ...turn([work, commentary], "canceled"),
+        usage: { inputTokens: 4_312, outputTokens: 212, partial: true },
+      },
+    ],
   },
 ];
 
