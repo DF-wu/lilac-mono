@@ -270,3 +270,27 @@ apps/web/src/assets/logo.svg  # shared Catalina Mono brand mark
 apps/web/src/components/LilacMark.tsx  # replaced by the Catalina Mono wordmark
 apps/web/src/design-system/Layout.tsx  # uses the production Catalina Mono wordmark specimen
 apps/web/src/styles.css  # removes the flower mark styles and aligns the sign-in heading
+
+# --- Native reply token usage
+apps/core/src/surface/native/output-projection.ts  # project and replay Native reply usage on terminal output
+apps/core/src/surface/native/output.ts  # publish optional Native reply usage in terminal output
+apps/core/src/surface/native/store-client.test.ts  # cover persisted and replayed Native reply usage
+apps/core/tests/surface/bridge/bus-agent-runner-recovery.test.ts  # verify terminal usage while preserving Native silent replies
+apps/core/tests/surface/native/integration.test.ts  # cover Native reply usage through the production runtime
+apps/web/src/agent-work-fixtures.ts  # show complete and partial reply usage in the design-system conversation
+apps/web/src/components/TimelineTurn.tsx  # attach Native usage to the correct reply or terminal status
+apps/web/tests/agent-work-demo.test.tsx  # cover reply usage controls and silent turns in the conversation renderer
+packages/agent/adapters/ai-sdk/model-call.ts  # capture provider usage before multi-step SDK aggregation loses field presence
+packages/agent/adapters/openai-responses/adapter.test.ts  # test per-response usage presence and de-duplication
+packages/agent/adapters/openai-responses/adapter.ts  # emit provider-reported usage once per terminal model response
+packages/agent/agent-adapter.ts  # carry presence-aware model usage beside the existing aggregate
+packages/agent/agent-executor.ts  # forward the observation once from adapter accounting to Core
+packages/agent/agent-runtime-support.ts  # declare the per-model-response usage event
+packages/claude-code-bridge/claude-sdk-call.ts  # capture provider-reported usage from the direct Claude SDK path
+packages/claude-code-bridge/tests/claude-sdk-call.test.ts  # verify the distinction between reported zero and unavailable Claude cache fields
+packages/client-protocol/src/replay.ts  # decode optional Native reply usage in snapshots and live updates
+packages/client/src/cache.ts  # isolate replay cache rows that carry optional Native reply usage
+packages/client/src/thread-store.ts  # apply Native reply usage and clear it when a turn is reopened
+packages/client/tests/thread-store.test.ts  # cover replay and reset of Native reply usage
+packages/event-bus/native-output.ts  # carry optional Native reply usage on the terminal event
+packages/event-bus/tests/native-output.test.ts  # cover Native usage codec compatibility and bounds

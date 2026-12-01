@@ -2,7 +2,112 @@ import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { NativeThreadStore } from "../../../../../packages/client/src/thread-store";
 import { replayReplySchema, turnPageSchema } from "@stanley2058/lilac-client-protocol";
+import { nativeOutputEventSchema, type NativeOutputEvent } from "@stanley2058/lilac-event-bus";
+import { Result } from "better-result";
+import { createNativeOutputPublisher } from "./output";
+import { projectNativeOutput } from "./output-projection";
 import { NativeStore } from "./store";
+
+test("terminal token usage survives delivery, live replay and historical hydration", async () => {
+  using db = new Database(":memory:");
+  const store = new NativeStore(db);
+  store.initialize().unwrap();
+  store
+    .upsertUser({
+      id: "owner",
+      providerId: "local",
+      displayName: "Owner",
+      role: "owner",
+      toolMode: "full",
+    })
+    .unwrap();
+  const thread = store.createThread("owner", { commandId: "new" }).unwrap();
+  const input = {
+    threadId: thread.id,
+    historyGeneration: 0,
+    text: "hello",
+    mode: "prompt" as const,
+    attachmentIds: [],
+    skillIds: [],
+  };
+  const receipt = store.acceptInput("owner", { ...input, commandId: "first" }).unwrap();
+  store.prepareInput(receipt.inputId).unwrap();
+  store.settleInput(receipt.inputId, "admitted").unwrap();
+  const turnId = receipt.turnId!;
+  const initial = replayReplySchema.parse(store.sync("owner", thread.id).unwrap());
+  const client = new NativeThreadStore();
+  expect(client.replay(initial)).toBe("applied");
+
+  function apply(event: NativeOutputEvent) {
+    store
+      .projectTurn(thread.id, event.generation, event.eventId, turnId, (slot, projection) =>
+        Result.ok(projectNativeOutput(slot, event, projection)),
+      )
+      .unwrap();
+  }
+  const published: NativeOutputEvent[] = [];
+  const publisher = createNativeOutputPublisher({
+    threadId: thread.id,
+    turnId,
+    generation: 0,
+    requestId: "native:thread:request",
+    attemptId: "attempt",
+    mode: "complete",
+    async publish(event) {
+      const decoded = nativeOutputEventSchema.parse(event);
+      published.push(decoded);
+      apply(decoded);
+      return Result.ok(undefined);
+    },
+  });
+  const usage = {
+    inputTokens: 50,
+    outputTokens: 10,
+    totalTokens: 60,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 5,
+    noCacheTokens: 45,
+    reasoningTokens: 3,
+    textTokens: 7,
+    firstTextMs: 125,
+    durationMs: 800,
+    tokensPerSecond: 12.5,
+    cacheHitRate: 0,
+    partial: false,
+  };
+  (await publisher.terminal("complete", usage)).unwrap();
+  const delta = replayReplySchema.parse(
+    store.sync("owner", thread.id, initial.checkpoint).unwrap(),
+  );
+  expect(client.replay(delta)).toBe("applied");
+  expect(client.get(turnId)).toMatchObject({ state: "complete", usage });
+
+  apply(published[0]!);
+  expect(store.getCheckpoint("owner", thread.id).unwrap()).toEqual(delta.checkpoint);
+  store.markInputCompleted(receipt.inputId).unwrap();
+  for (let index = 0; index < 6; index++) {
+    const queued = store.acceptInput("owner", { ...input, commandId: `next_${index}` }).unwrap();
+    store.prepareInput(queued.inputId).unwrap();
+    store.settleInput(queued.inputId, "admitted").unwrap();
+    store.markInputCompleted(queued.inputId).unwrap();
+  }
+
+  const reloaded = new NativeThreadStore();
+  const window = replayReplySchema.parse(store.sync("owner", thread.id).unwrap());
+  expect(reloaded.replay(window)).toBe("applied");
+  const deferred = reloaded.at(0);
+  expect(deferred?.kind).toBe("deferred");
+  const history = store
+    .hydrate("owner", {
+      threadId: thread.id,
+      slotId: deferred!.slotId,
+      historyGeneration: window.checkpoint.historyGeneration,
+      projectionRevision: window.checkpoint.projectionRevision,
+    })
+    .unwrap();
+  expect(reloaded.hydrate(history)).toBe("applied");
+  expect(reloaded.get(turnId)).toMatchObject({ state: "complete", usage });
+});
 
 test("huge turns paint recent content then hydrate without duplicate or reordered messages", () => {
   const store = new NativeStore(new Database(":memory:"));

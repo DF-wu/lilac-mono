@@ -519,14 +519,18 @@ function applyReadyChange(
       change.kind === "truncate-parts")
   )
     return undefined;
-  if (change.kind === "turn-state")
+  if (change.kind === "turn-state") {
+    const { usage: previousUsage, ...current } = slot;
+    const usage = change.state === "running" ? undefined : (change.usage ?? previousUsage);
     return {
-      ...slot,
+      ...current,
       state: change.state,
       runId: change.runId ?? slot.runId,
       startedAt: change.startedAt ?? slot.startedAt,
       settledAt: change.state === "running" ? undefined : (change.settledAt ?? slot.settledAt),
+      ...(usage === undefined ? {} : { usage }),
     };
+  }
   if (change.kind === "append-message") {
     if (slot.messages.some((message) => message.id === change.message.id)) return undefined;
     const index =

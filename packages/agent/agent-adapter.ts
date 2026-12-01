@@ -201,7 +201,8 @@ export type AgentExecutionEvent = {
   | {
       readonly type: "usage";
       readonly responseId: string;
-      readonly usage: LanguageModelUsage;
+      readonly usage: LanguageModelUsage | undefined;
+      readonly reportedUsage: LanguageModelUsage | undefined;
     }
   | {
       readonly type: "terminal";

@@ -24,6 +24,7 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
   });
   const asrKey = `lilac-dictation-v1:${scopeKey}`;
   const pasteKey = `lilac-paste-threshold-v1:${scopeKey}`;
+  const tokenUsageKey = `lilac-show-token-usage-v1:${scopeKey}`;
   const read = (key: string, fallback: string) =>
     Result.try({
       try: () => localStorage.getItem(key),
@@ -39,6 +40,8 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
     setAnimation: (animation: AnimationSpeed) => void;
     pasteThreshold: number;
     setPasteThreshold: (value: string) => boolean;
+    showTokenUsage: boolean;
+    setShowTokenUsage: (visible: boolean) => void;
     asrEndpoint: string;
     asrModel: string;
     asrToken: string;
@@ -55,6 +58,11 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
       set({ pasteThreshold: threshold });
       save(pasteKey, String(threshold));
       return true;
+    },
+    showTokenUsage: read(tokenUsageKey, "true") !== "false",
+    setShowTokenUsage(value) {
+      set({ showTokenUsage: value });
+      save(tokenUsageKey, String(value));
     },
     asrEndpoint: read(`${asrKey}:endpoint`, ""),
     asrModel: read(`${asrKey}:model`, "whisper-1"),
@@ -76,3 +84,8 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
     },
   }));
 }
+
+export const previewPreferences = createPreferences({
+  installationId: "design-system",
+  principalId: "preview",
+});

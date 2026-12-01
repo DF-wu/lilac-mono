@@ -211,11 +211,14 @@ export function createNativeOutputPublisher(options: {
     });
   }
 
-  function terminal(state: "complete" | "failed" | "canceled"): Promise<NativeOutputPublication> {
+  function terminal(
+    state: "complete" | "failed" | "canceled",
+    usage?: Extract<NativeOutputPayload, { type: "terminal" }>["usage"],
+  ): Promise<NativeOutputPublication> {
     if (settled) return publicationTail;
     stepEnd(state === "complete" ? "stop" : "error");
     settled = true;
-    emit({ type: "terminal", state });
+    emit({ type: "terminal", state, ...(usage === undefined ? {} : { usage }) });
     return publicationTail;
   }
 

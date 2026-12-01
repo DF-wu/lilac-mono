@@ -7,6 +7,7 @@ import {
   ContextMenuItem,
 } from "./ui/context-menu";
 import { AddReaction, MessageReactions } from "./MessageReactions";
+import { TokenUsageButton } from "./TokenUsage";
 import { CopyReferenceButton, copyReferenceLink, useConversation } from "./ConversationReference";
 import {
   Activity,
@@ -60,6 +61,7 @@ import {
   type DisplayMessage,
   type ReadyTurnSlot,
   type DisplayPart,
+  type NativeTurnUsage,
 } from "@stanley2058/lilac-client-protocol";
 import { rewindRestrictionReason, rewindTooltipText } from "../rewind-policy";
 import { aroundTurnGap, isIncoming, isPrompt, isTurnLeadIn, unloadedPlace } from "../turn-gap";
@@ -210,6 +212,8 @@ export function AgentTurn(props: TurnProps) {
       );
   const intermediate = completed ? [] : remaining.slice(0, lastIntermediate + 1);
   const finals = completed ? [] : remaining.slice(lastIntermediate + 1);
+  const usage = settled ? slot.usage : undefined;
+  const finalReply = settled ? finals.findLast(hasReplyContent) : undefined;
   const active = slot.state === "pending" || slot.state === "running";
   const waiting = active && !remaining.some((message) => message.role === "assistant");
   // A running turn always ends in a live row: the trailing activity run, or Thinking after text.
@@ -326,6 +330,7 @@ export function AgentTurn(props: TurnProps) {
                     hasLeadIn={hasLeadIn}
                     incomingContinues={incomingContinues}
                     posts={props.posts}
+                    usage={usage}
                   />
                 ) : (
                   <>
@@ -372,7 +377,9 @@ export function AgentTurn(props: TurnProps) {
                       messages={finals}
                       live={props.animateArrivals ?? true}
                       showFirstAvatar={!settled && intermediate.at(-1)?.role === "user"}
-                      finalMessageId={settled && !props.joinedAfter ? finals.at(-1)?.id : undefined}
+                      finalMessageId={!props.joinedAfter ? finalReply?.id : undefined}
+                      usageMessageId={finalReply?.id}
+                      usage={usage}
                       finalText={finals.map(messageText).filter(Boolean).join("\n\n")}
                       inResponse
                     />
@@ -395,6 +402,7 @@ export function AgentTurn(props: TurnProps) {
             <CircleSlash aria-hidden="true" />
           )}
           {slot.state === "failed" ? "Run failed" : "Stopped"}
+          {usage && !finalReply ? <TokenUsageButton usage={usage} /> : null}
         </p>
       ) : null}
       {gap === "end" ? loadMore : null}
@@ -575,6 +583,13 @@ function renderWorkSegmentRow({
   return <Fragment key={segment.key}>{collapsible}</Fragment>;
 }
 
+function hasReplyContent(message: DisplayMessage): boolean {
+  return message.parts.some(
+    (part) =>
+      part.type === "data-resource" || (part.type === "text" && part.text.trim().length > 0),
+  );
+}
+
 function CompletedTurnSegments({
   segments,
   expandedSegments,
@@ -587,6 +602,7 @@ function CompletedTurnSegments({
   hasLeadIn,
   incomingContinues,
   posts,
+  usage,
 }: {
   segments: readonly TurnSegment[];
   expandedSegments: ReadonlySet<string>;
@@ -599,12 +615,14 @@ function CompletedTurnSegments({
   hasLeadIn: boolean;
   incomingContinues: boolean;
   posts?: readonly ReadyTurnSlot[];
+  usage?: NativeTurnUsage;
 }) {
   const finalMessages = segments.flatMap((segment) =>
     segment.kind === "visible" && segment.role === "assistant"
       ? segment.messages.filter((message) => message.metadata?.phase === "final")
       : [],
   );
+  const usageMessageId = usage ? finalMessages.findLast(hasReplyContent)?.id : undefined;
   const postsBeforeMessage = new Map<string, ReadyTurnSlot[]>();
   const trailingPosts: ReadyTurnSlot[] = [];
   for (const post of posts ?? []) {
@@ -663,7 +681,7 @@ function CompletedTurnSegments({
     const lastAssistant = segment.messages.findLast(
       (message) =>
         message.role === "assistant" &&
-        (message.parts.some((part) => part.type === "text" || part.type === "data-resource") ||
+        (hasReplyContent(message) ||
           (segment.trailingAttachments.get(message.id)?.length ?? 0) > 0),
     );
     const extraParts = [...segment.trailingAttachments.values()].flat();
@@ -674,6 +692,8 @@ function CompletedTurnSegments({
         live={animateArrivals}
         showFirstAvatar={needsAvatar}
         finalMessageId={hideControls ? undefined : lastAssistant?.id}
+        usageMessageId={usageMessageId}
+        usage={usage}
         finalText={segment.messages.map(messageText).filter(Boolean).join("\n\n")}
         trailingAttachments={segment.trailingAttachments}
         extraCopyParts={extraParts.length ? extraParts : undefined}
@@ -695,6 +715,8 @@ export function TurnMessages({
   showFirstAvatar = true,
   finalMessageId,
   finalText,
+  usageMessageId,
+  usage,
   trailingAttachments,
   extraCopyParts,
   postsBeforeMessage,
@@ -706,6 +728,8 @@ export function TurnMessages({
   showFirstAvatar?: boolean;
   finalMessageId?: string;
   finalText?: string;
+  usageMessageId?: string;
+  usage?: NativeTurnUsage;
   trailingAttachments?: ReadonlyMap<string, readonly ResourcePart[]>;
   extraCopyParts?: readonly DisplayPart[];
   postsBeforeMessage?: ReadonlyMap<string, readonly ReadyTurnSlot[]>;
@@ -748,6 +772,7 @@ export function TurnMessages({
             ? [...messages.flatMap((item) => item.parts), ...(extraCopyParts ?? [])]
             : undefined
         }
+        usage={message.id === usageMessageId ? usage : undefined}
         trailingAttachments={trailing}
         className={spacingClass || undefined}
       />
@@ -1082,6 +1107,7 @@ export const MessageBody = memo(function MessageBody(
     showControls?: boolean;
     copyText?: string;
     copyParts?: readonly DisplayPart[];
+    usage?: NativeTurnUsage;
     trailingAttachments?: readonly ResourcePart[];
     className?: string;
     renderKey?: string;
@@ -1215,6 +1241,13 @@ export const MessageBody = memo(function MessageBody(
       {self ? copyButton : null}
     </>
   ) : null;
+  const showControls =
+    conversational &&
+    (props.showControls ??
+      (message.metadata?.phase !== "commentary" && !message.metadata?.incomplete));
+  const usageButton = props.usage ? (
+    <TokenUsageButton usage={props.usage} className={showControls ? undefined : "self-start"} />
+  ) : null;
   return (
     <LiveMessageContext value={props.live ?? false}>
       <ContextMenu
@@ -1338,20 +1371,21 @@ export const MessageBody = memo(function MessageBody(
               </MessageContent>
             </HtmlPreviewMessageContext>
           </MessageResourcesContext>
-          {conversational &&
-          (props.showControls ??
-            (message.metadata?.phase !== "commentary" && !message.metadata?.incomplete)) ? (
+          {showControls ? (
             <div
               data-ui="message-controls"
               className="message-controls flex items-center justify-end gap-1 text-muted-foreground text-xs"
             >
               {self ? time : copy}
+              {usageButton}
               <AddReaction messageId={message.id} items={reactions} disabled={props.optimistic} />
               {self ? props.controls : null}
               {self ? copy : time}
               {copyError ? <span role="status">{copyError}</span> : null}
             </div>
-          ) : null}
+          ) : (
+            usageButton
+          )}
         </ContextMenuTrigger>
         <ContextMenuContent>
           <ContextMenuItem

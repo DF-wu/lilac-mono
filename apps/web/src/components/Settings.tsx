@@ -2,6 +2,7 @@ import { KeybindingsSettings } from "./KeybindingsSettings";
 import { NotificationSettings } from "./NotificationSettings";
 import { DictationSettings } from "./DictationSettings";
 import { ComposerSettings } from "./ComposerSettings";
+import { TokenUsageSetting } from "./TokenUsage";
 import type { SettingsTab } from "../router";
 import { useWorkspace } from "../workspace-context";
 import { useStore } from "zustand";
@@ -205,6 +206,7 @@ export function Settings({
                   </Select>
                 </div>
                 <h2>Thread</h2>
+                <TokenUsageSetting preferences={preferences} />
                 <SidebarPreferences />
                 <NotificationSettings preferences={notifications} />
                 <ComposerSettings preferences={preferences} />
