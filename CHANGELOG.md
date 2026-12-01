@@ -16,13 +16,13 @@ When a PR is available, replace the temporary source-commit reference with its P
   worktrees. At that snapshot, the old dirty local main was preserved as `wip/preserved-local-main-20261006`;
   local `main` tracked the pinned remote without switching the WIP checkout. Docs and exact before/after refs:
   [maintenance report](docs/repository-maintenance-2026-12-02.md).
-  Reference: published retention tags in the report; this documentation is proposed against
-  [source `97df54d0`](https://github.com/DF-wu/catalina-mono/commit/97df54d0fe8383c6e96d8501113c87dd7f12ade6).
+  Reference: published retention tags in the report; documentation recorded in
+  [PR #150](https://github.com/DF-wu/catalina-mono/pull/150).
 - **Changed — development closeout**: require a change record and durable documentation in each PR,
   then verify the merge, retain selected milestones as tags, and clean up finished branches and clean
   worktrees. Docs: [development lifecycle](DEVELOPMENT.md#change-lifecycle-and-closeout),
   [agent rules](AGENTS.md#work-and-verification), and [PR checklist](.github/pull_request_template.md).
-  Reference: proposed against [source `97df54d0`](https://github.com/DF-wu/catalina-mono/commit/97df54d0fe8383c6e96d8501113c87dd7f12ade6).
+  Reference: [PR #150](https://github.com/DF-wu/catalina-mono/pull/150).
 
 - **Added — Native reply token usage.** View token counts, prompt caching, and timing per assistant
   reply. **Show token usage** controls the display for your account in the current browser.

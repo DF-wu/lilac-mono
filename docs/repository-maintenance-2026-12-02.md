@@ -369,7 +369,15 @@ This maintenance does not establish production deployment state.
 
 ## Documentation integration
 
-This report and the lifecycle documentation are being ported in a docs-only change based on
+This report and the lifecycle documentation are recorded in the docs-only
+[PR #150](https://github.com/DF-wu/catalina-mono/pull/150), based on
 [source `97df54d0`](https://github.com/DF-wu/catalina-mono/commit/97df54d0fe8383c6e96d8501113c87dd7f12ade6).
 The inventories and local-machine state above remain dated snapshots; this integration does not
 repeat the cleanup or incorporate unrelated source-checkout work.
+
+Fresh integration checks ran in the isolated checkout on the newer baseline, separately from the
+old WIP run above. `bun run check` completed with 57 of 58 gates passing. The Core test gate stopped
+during its prerequisite Rust build because this host lacks the `x86_64-unknown-linux-musl` standard
+library; `rustup` is unavailable. Core tests did not run, so this is not evidence that the five older
+failures are fixed. Markdown links/anchors, pinned Git targets, the report’s source-evidence rows,
+and `git diff --check` passed. No production source or test repairs were included.
