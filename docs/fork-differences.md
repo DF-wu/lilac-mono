@@ -190,6 +190,9 @@ Prefer fork-owned modules and small shared entry points for registration and com
 
 ## Branch Policy
 
+The canonical [change lifecycle and closeout rules](../DEVELOPMENT.md#change-lifecycle-and-closeout)
+cover changelog updates, durable documentation, tags, and safe branch/worktree cleanup.
+
 `main` is the only long-lived branch: upstream `main` plus the fork's features, always green. Other branches are short-lived and merge through a pull request. Clean automated upstream candidates are the exception: full CI (including the upstream-footprint job) runs before `main` fast-forwards to their existing commit. Only Git conflicts open an upstream synchronization PR.
 
 | Prefix | Use | Lifetime |
@@ -198,12 +201,13 @@ Prefer fork-owned modules and small shared entry points for registration and com
 | `automation/sync-upstream` | Upstream conflict PR for human resolution and review | A later conflict run reclaims the branch when no review PR is open and its tip is already included in the baseline |
 | `feat/`, `fix/`, `refactor/`, `docs/`, `test/` | One change each, named after the change (`feat/telegram-forum-topics`) | Deleted after the PR merges |
 | `archive/<old-branch>` (tag, not branch) | Retired work whose commits are not in `main` but may be worth reading later | Permanent; never checked out for new work |
+| `milestone/YYYY-MM-DD-short-name` (tag, not branch) | Selected, verified milestones on `main`, annotated with their outcome and PR | Permanent; ordinary PRs need no tag |
 
 Rules:
 
-- No `backup/`, `dep/`, `pr/`, or `review-*` branches. A pre-rebase safety point is a tag or a stash, and a branch that was opened as a pull request against upstream is deleted once upstream accepts or declines it.
-- Delete manually managed topic branches after merge. Use `git branch --merged origin/main` and `git cherry origin/main <branch>` to check for unmerged work. See [upstream synchronization](./upstream-sync.md) for the automated branch lifecycle.
-- Worktrees follow the same rule: one per active branch, removed with the branch.
+- No `backup/`, `dep/`, `pr/`, or `review-*` branches. A pre-rebase safety point is a tag or a stash. After an upstream PR closes, confirm the fork retains the needed work or archive its committed tip before retiring the branch.
+- Delete merged branches after the closeout checks; `git branch --merged origin/main` is an initial check, not proof for squash/rebase merges or branches with later work. See [upstream synchronization](./upstream-sync.md) for the automated branch lifecycle.
+- Worktrees follow the same rule: one per active branch; remove only unused, clean worktrees when retiring the branch.
 - Cleanup on 2026-09-26 archived 22 branches (one of them an uncommitted worktree) as `archive/*` tags and deleted 79 local and remote branches; only `main` remained.
 
 ## Upstream Sync Policy
