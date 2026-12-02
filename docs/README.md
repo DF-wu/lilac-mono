@@ -38,6 +38,8 @@ Language: [`English (primary / canonical)`](../README.md) · [`Traditional Chine
 | [`web-search-openai.md`](./web-search-openai.md) | `web.search` through the OpenAI Responses `web_search` tool: what the mediator model receives, what the conversation model gets back, configuration, and limitations |
 | [`../PLUGIN_AUTHORING.md`](../PLUGIN_AUTHORING.md) | Level 1/Level 2 external plugin contract, lifecycle, and permissions |
 | [`../examples/plugins/custom-media/README.md`](../examples/plugins/custom-media/README.md) | Deployable OpenAI-compatible image/video plugin example |
+| [Core speech tools](./core-speech.md) | Install and configure ASR and TTS, transcribe a recording, and attach a spoken reply to a live request |
+| [Core speech design research](./research/core-speech-tools.md) | First-party project references and architecture decisions for the Level 2 speech plugin |
 | [`skill-authoring.md`](./skill-authoring.md) | Skill format, discovery, and authoring guidance |
 | [`claude-code.md`](./claude-code.md) | Claude Code provider: authentication ownership, model selection, executable resolution, native continuation, and storage |
 

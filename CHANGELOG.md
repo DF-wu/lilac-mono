@@ -11,6 +11,10 @@ When a PR is available, replace the temporary source-commit reference with its P
 
 ## Recent changes
 
+- **Added — Core speech tools.** Trusted requests can transcribe a local audio file or synthesize
+  a reply with independently configured OpenAI-compatible services. [Operator guide](docs/core-speech.md) ·
+  [Research and design](docs/research/core-speech-tools.md)
+
 - **Changed — Native dictation API keys.** Dictation remembers the key for each transcription URL
   on this device. Clear the token field to forget the selected service's key.
   [Dictation setup](docs/native-surface.md#microphone-dictation) ·
