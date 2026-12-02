@@ -12,8 +12,11 @@ When a PR is available, replace the temporary source-commit reference with its P
 ## Recent changes
 
 - **Added — Core speech tools.** Trusted requests can transcribe a local audio file or synthesize
-  a reply with independently configured OpenAI-compatible services. [Operator guide](docs/core-speech.md) ·
-  [Research and design](docs/research/core-speech-tools.md) ·
+  a reply with independently configured OpenAI-compatible services. The speech CI gate exercises Native
+  attachment delivery and checks the examples in both user guides. [User guide](docs/core-speech.md) ·
+  [使用指南](docs/core-speech.zh-TW.md) · [Requirements](docs/core-speech-requirements.md) ·
+  [Design](docs/core-speech-design.md) · [Build](docs/core-speech-development.md) ·
+  [Acceptance tests](docs/core-speech-verification.md) · [Research](docs/research/core-speech-tools.md) ·
   [PR #154](https://github.com/DF-wu/catalina-mono/pull/154)
 
 - **Changed — Native dictation API keys.** Dictation remembers the key for each transcription URL

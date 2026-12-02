@@ -7,12 +7,8 @@ import { createToolServer } from "../../../../apps/core/src/tool-server/create-t
 import { RequestControlAuthority } from "../../../../apps/core/src/tool-server/request-control-authority";
 import { ToolPluginManager } from "../../../../packages/plugin-runtime";
 import plugin from "../src/index";
+import { installPlugin, wave } from "./fixture";
 
-// One signed 16-bit PCM sample at 8 kHz.
-const wave = Buffer.from(
-  "UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==",
-  "base64",
-);
 const principal = { platform: "native", userId: "fixture-user" } as const;
 const sessionRef = { platform: principal.platform, channelId: "fixture-thread" };
 const origin = { ...principal, sessionRef };
@@ -43,14 +39,6 @@ function requestHeaders(
     "x-lilac-control-capability": capability,
     "x-lilac-cwd": cwd,
   };
-}
-
-async function installPlugin(dataDir: string) {
-  const install = path.join(dataDir, "plugins", "speech");
-  await fs.mkdir(path.join(install, "dist"), { recursive: true });
-  for (const file of ["package.json", "dist/index.js"]) {
-    await fs.copyFile(new URL("../" + file, import.meta.url), path.join(install, file));
-  }
 }
 
 function call(
@@ -177,6 +165,13 @@ test("Core discovers the installed bundle and routes trusted speech calls to ind
     error: { kind: "denied", code: "restricted_mode_denied" },
   });
   expect(asrCalls).toHaveLength(0);
+  for (const text of ["   ", "字".repeat(4097)]) {
+    expect(await call(server, "speech.synthesize", { text }, trusted)).toMatchObject({
+      status: "error",
+      error: { kind: "usage" },
+    });
+  }
+  expect(ttsCalls).toHaveLength(0);
   const written = await call(server, "speech.transcribe", input, trusted);
   expect(written).toEqual({ status: "ok", value: { text: transcript } });
   expect(asrCalls).toHaveLength(1);

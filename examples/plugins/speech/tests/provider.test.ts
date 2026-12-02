@@ -118,6 +118,26 @@ test("missing configured credentials and pre-cancelled calls never contact the p
   expect(calls).toBe(0);
 });
 
+test("bounds chunked synthesized audio to 25 MiB", async () => {
+  const chunk = new Uint8Array(1024 * 1024);
+  using server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            for (let i = 0; i < 25; i++) controller.enqueue(chunk);
+            controller.enqueue(Uint8Array.of(1));
+            controller.close();
+          },
+        }),
+      ),
+  });
+  const result = await requestSpeech({ baseUrl: server.url.href, model: "tts" }, "speech", "{}");
+  expect(result).toMatchObject({ status: "error", error: { code: "speech_response_too_large" } });
+});
+
 test("deadline and caller cancellation abort an in-flight response body", async () => {
   for (const kind of ["timeout", "cancelled"] as const) {
     const deadline = new AbortController();

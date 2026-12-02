@@ -129,6 +129,27 @@ test("TTS rejects an unexpected container or media type and leaves no artifact",
   expect(await fs.readdir(temporary.path)).toEqual([]);
 });
 
+test("TTS uses the configured voice and defaults to MP3 at the text limit", async () => {
+  await using temporary = await temporaryDirectory();
+  const text = "字".repeat(4096);
+  using server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      expect(await request.json()).toEqual({
+        model: "tts",
+        input: text,
+        voice: "configured",
+        response_format: "mp3",
+      });
+      return new Response(Buffer.from(samples.mp3, "base64"));
+    },
+  });
+  const service = { baseUrl: server.url.href, model: "tts", voice: "configured" };
+  const result = await synthesize({ text }, service, { context: { cwd: temporary.path } });
+  expect(result.unwrap().mimeType).toBe("audio/mpeg");
+});
+
 test("concurrent syntheses create distinct private outputs in the request cwd", async () => {
   await using temporary = await temporaryDirectory();
   const bytes = Buffer.from(samples.wav, "base64");

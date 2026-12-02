@@ -38,7 +38,8 @@
 | [`web-search-openai.md`](./web-search-openai.md) | 以 OpenAI Responses `web_search` 工具執行 `web.search`：中介模型拿到什麼、對話模型收到什麼、設定與限制 |
 | [`../PLUGIN_AUTHORING.md`](../PLUGIN_AUTHORING.md) | Level 1/Level 2 external plugin contract、lifecycle 與權限 |
 | [`../examples/plugins/custom-media/README.md`](../examples/plugins/custom-media/README.md) | 可部署的 OpenAI-compatible image/video plugin 範例 |
-| [Core 語音工具](./core-speech.md) | 安裝 ASR 與 TTS、指定各自的服務、轉錄錄音，並把合成的音檔附在回覆中 |
+| [Core 語音使用指南](./core-speech.zh-TW.md) · [英文版](./core-speech.md) | 用錄音提問、請助理回傳音檔，以及管理者如何安裝與設定 ASR 和 TTS |
+| [需求](./core-speech-requirements.md) · [設計](./core-speech-design.md) · [開發](./core-speech-development.md) · [驗收](./core-speech-verification.md) | Core 語音外掛的使用情境、架構取捨、建置步驟與驗收證據 |
 | [Core 語音工具設計研究](./research/core-speech-tools.md) | 參考專案的一手資料，以及 Level 2 語音外掛的架構決策 |
 | [`skill-authoring.md`](./skill-authoring.md) | Skill 格式、discovery 與撰寫指引 |
 | [`claude-code.md`](./claude-code.md) | Claude Code provider：認證歸屬、模型選擇、執行檔解析、native continuation 與儲存 |

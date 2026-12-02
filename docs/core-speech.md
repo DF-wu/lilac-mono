@@ -1,6 +1,18 @@
 # Core speech tools
 
-Install the `speech` Level 2 plugin when a Core agent needs to transcribe a recording or send a spoken reply. `speech.transcribe` returns text to the agent. `speech.synthesize` turns the agent's chosen reply into an audio file. Each call handles one recording or one piece of text. The agent can read the transcript, answer the speaker, and attach the synthesized reply in the same request. Native Web users can separately dictate into a draft and play a selected message with their browser's own settings. [Native Web voice settings](./native-surface.md#microphone-dictation) · [Research and design decisions](./research/core-speech-tools.md)
+[繁體中文使用指南](./core-speech.zh-TW.md)
+
+Ask a Core agent to transcribe an audio attachment, send a spoken reply, or do both in the same turn. The operator must install the `speech` plugin and enable the services you want to use. The examples below assume your conversation has access to the tools.
+
+## Try it in a conversation
+
+| What you want | What to send | What to expect |
+| --- | --- | --- |
+| A transcript | Attach `meeting.wav` in Native Web or Discord and write “Please transcribe this recording. Keep the names as spoken.” | A text reply with the words the ASR service recognized. If you get an empty transcript, play the original, select a clip with audible speech, and attach it again. |
+| A spoken answer to a recording | Attach a clip asking “What is six times seven?” in Native Web or Discord and write “Answer my question in one sentence and attach the answer as audio.” | The agent reads the transcript and synthesizes its answer, for example “Six times seven is forty-two.” Open the returned audio attachment to hear it. Send a new clip for the next turn. |
+| Audio from typed text | In Native Web, Discord or Telegram, type “Please read ‘The meeting starts at three’ and attach the recording.” | Native Web offers a player for browser-supported audio, Discord receives a file attachment, and Telegram receives a document you can open. If the agent gives you only a workspace path, ask it to attach the file from that path in its reply. |
+
+Telegram voice notes, audio messages and audio files uploaded as documents reach the agent as metadata. To transcribe one, save the recording and attach it in a trusted Native Web or Discord conversation. If your goal in Native Web is to dictate into an editable draft or listen to a message already on screen, use the browser's dictation or read-aloud control. [Browser dictation](./native-surface.md#microphone-dictation) · [Read aloud](./native-surface.md#read-aloud)
 
 ## Install and configure
 
@@ -96,7 +108,7 @@ audio=$(tools speech.synthesize --text='明天下午三點開會。')
 jq -e '{paths: [.path], mimeTypes: [.mimeType]}' <<<"$audio" | tools attachment.add_files --stdin
 ```
 
-Native stores the output as a managed attachment and offers an audio player for supported browser formats. Discord sends a file attachment. Telegram's reply relay sends the file as a document. Incoming Telegram voice notes and audio messages currently expose metadata only, so an agent needs the actual audio file through another supported input to transcribe one. [Telegram media support](./telegram-feature-parity.md)
+Native stores a delivered file as a managed attachment. The Telegram reply relay uses document delivery. [Telegram media support](./telegram-feature-parity.md)
 
 ## Limits and diagnosis
 
@@ -108,3 +120,5 @@ Native stores the output as a managed attachment and offers an audio player for 
 | Synthesis succeeded but attachment failed | `attachment.add_files` needs an active request. It permits at most 8 MiB per file and 16 MiB total per call. Shorten the text or use a compressed format when the generated file exceeds the attachment limit. |
 
 The configured ASR provider receives the recording and optional hints. The TTS provider receives the text to speak. Core and the receiving surface handle tool arguments, transcripts and delivered attachments using their existing request and logging policies.
+
+For contributor setup, acceptance checks, and the studies behind this interface, see the [development guide](./core-speech-development.md), [verification record](./core-speech-verification.md), and [design research](./research/core-speech-tools.md).
