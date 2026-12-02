@@ -297,6 +297,11 @@ window after upgrade. Drafts and other account-scoped preferences keep their exi
 the display preference under `lilac-show-token-usage-v1` for the current installation and account in
 this browser. Missing, invalid, or unavailable storage defaults to showing usage.
 
+Earlier Native Web builds held dictation API keys in tab memory. After upgrading, enter your
+key once per transcription URL in this browser. Older builds ignore the saved keys on rollback.
+To remove a key before downgrading, clear the token field for that URL in the updated client.
+[Dictation setup](docs/native-surface.md#microphone-dictation)
+
 Native schema migrations run automatically. The current schema is 8:
 
 - Schema 1 establishes the native store. Record additions include deployment settings, DMs,

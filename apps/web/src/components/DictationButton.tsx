@@ -49,7 +49,7 @@ export function DictationButton({
   const token = useStore(preferences, (state) => state.asrToken);
   const options = useStore(preferences, (state) => state.asrOptions);
   const settingsError =
-    validateDictationEndpoint(endpoint, token) ?? validateDictationOptions(options);
+    validateDictationEndpoint(endpoint, !!token) ?? validateDictationOptions(options);
   const workspace = useOptionalWorkspace();
   const binding = useStore(
     workspace?.keybindings ?? previewKeybindings,

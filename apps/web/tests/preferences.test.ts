@@ -34,7 +34,7 @@ test("animation preferences persist on this device and remain scoped to account 
   }
 });
 
-test("dictation settings are scoped and the personal token stays in memory", () => {
+test("dictation settings persist per account and installation", () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   const values = new Map<string, string>();
   Object.defineProperty(globalThis, "localStorage", {
@@ -49,7 +49,6 @@ test("dictation settings are scoped and the personal token stays in memory", () 
     const first = createPreferences(scope).getState();
     first.setAsrEndpoint("https://asr.example.test/v1/audio/transcriptions");
     first.setAsrModel("custom-model");
-    first.setAsrToken("synthetic-secret");
     const reloaded = createPreferences(scope).getState();
     expect(reloaded.asrEndpoint).toBe("https://asr.example.test/v1/audio/transcriptions");
     expect(reloaded.asrModel).toBe("custom-model");
@@ -59,7 +58,6 @@ test("dictation settings are scoped and the personal token stays in memory", () 
     reloaded.setAsrOption("language", "zh");
     reloaded.setAsrOption("prompt", "Catalina Mono");
     reloaded.setAsrOption("temperature", "0");
-    expect([...values.values()].join(" ")).not.toContain("synthetic-secret");
     for (const other of [
       { ...scope, principalId: "two" },
       { ...scope, installationId: "other" },
@@ -71,7 +69,6 @@ test("dictation settings are scoped and the personal token stays in memory", () 
     const store = createPreferences(scope);
     const configured = store.getState().asrOptions;
     expect(configured).toEqual({ language: "zh", prompt: "Catalina Mono", temperature: "0" });
-    store.getState().setAsrToken("synthetic-secret");
     store.getState().setAsrOption("temperature", "0");
     expect(store.getState().asrOptions).toBe(configured);
     store.getState().setAsrOption("prompt", "");
@@ -81,6 +78,68 @@ test("dictation settings are scoped and the personal token stays in memory", () 
     store.getState().setAsrEndpoint("https://user:synthetic-secret@example.test/asr");
     expect([...values.values()].join(" ")).not.toContain("synthetic-secret");
     expect(createPreferences(scope).getState().asrEndpoint).toBe("");
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});
+
+test("dictation remembers and deletes a token for each account, installation and transcription URL", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    },
+  });
+  try {
+    const scope = { installationId: "fixture", principalId: "one" };
+    const first = "https://asr.example.test/service-a";
+    const second = "https://asr.example.test/service-b";
+    const store = createPreferences(scope);
+    const { setAsrEndpoint, setAsrToken } = store.getState();
+    setAsrEndpoint(first);
+    expect(createPreferences(scope).getState().asrToken).toBe("");
+    const initialKeys = new Set(values.keys());
+    setAsrToken("fixture-first");
+    expect(createPreferences(scope).getState().asrToken).toBe("fixture-first");
+    const savedKeys = [...values.keys()].filter((key) => !initialKeys.has(key));
+    expect(savedKeys).toHaveLength(1);
+    for (const other of [
+      { ...scope, principalId: "two" },
+      { ...scope, installationId: "other" },
+    ]) {
+      const otherStore = createPreferences(other);
+      otherStore.getState().setAsrEndpoint(first);
+      expect(otherStore.getState().asrToken).toBe("");
+      otherStore.getState().setAsrToken("fixture-other");
+    }
+    setAsrEndpoint(second);
+    expect(store.getState().asrToken).toBe("");
+    setAsrToken("fixture-second");
+    expect(createPreferences(scope).getState().asrToken).toBe("fixture-second");
+    setAsrEndpoint(first);
+    expect(store.getState().asrToken).toBe("fixture-first");
+    setAsrToken("");
+    expect(values.has(savedKeys[0]!)).toBe(false);
+    expect(createPreferences(scope).getState().asrToken).toBe("");
+    setAsrEndpoint(second);
+    expect(store.getState().asrToken).toBe("fixture-second");
+    expect(createPreferences({ ...scope, principalId: "two" }).getState().asrToken).toBe(
+      "fixture-other",
+    );
+    for (const unsafe of ["", "https://user@example.test/asr", "http://asr.example.test/asr"]) {
+      setAsrEndpoint(unsafe);
+      setAsrToken("fixture-unsafe");
+      expect(createPreferences(scope).getState().asrToken).toBe("");
+      expect([...values.values()].join(" ")).not.toContain("fixture-unsafe");
+    }
+    setAsrEndpoint("http://localhost:8000/asr");
+    setAsrToken("fixture-loopback");
+    expect(createPreferences(scope).getState().asrToken).toBe("fixture-loopback");
   } finally {
     if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
     else Reflect.deleteProperty(globalThis, "localStorage");

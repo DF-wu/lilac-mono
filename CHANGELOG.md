@@ -16,6 +16,11 @@ When a PR is available, replace the temporary source-commit reference with its P
   [Native guide](docs/native-surface.md#large-pastes) ·
   [PR #145](https://github.com/DF-wu/catalina-mono/pull/145)
 
+- **Changed — Native dictation API keys.** Dictation remembers the key for each transcription URL
+  on this device. Clear the token field to forget the selected service's key.
+  [Dictation setup](docs/native-surface.md#microphone-dictation) ·
+  [PR #153](https://github.com/DF-wu/catalina-mono/pull/153)
+
 - **Added — Native dictation options.** Set the input language, transcription prompt and sampling
   temperature in Dictation settings. [Dictation guide](docs/native-surface.md#microphone-dictation) ·
   [PR #152](https://github.com/DF-wu/catalina-mono/pull/152)
