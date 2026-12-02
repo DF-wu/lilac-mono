@@ -20,11 +20,13 @@ In **Settings → Settings → Dictation**, enter an API base URL such as
 All other explicit paths are used unchanged, including custom transcription routes.
 Leave it empty to disable dictation. Choose the
 service's model ID; `whisper-1` is the default and the required compatibility ID for CapsWriter.
-An optional service API token is sent as a bearer token. The URL, model and transcription options are saved only for this
-Native installation and account in this browser. The token stays only in the current tab's memory;
-reload, sign-out, changing accounts/installations, or editing the URL clears it. It is never added to
-Core configuration or Core authentication. Do not enter credentials or tokens in the URL; URLs with
-credentials, query strings, or fragments are rejected and are not saved.
+The browser saves the URL, model and transcription options for this Native installation and account.
+If the service requires an API key, enter it in **Service API token**. The browser remembers a
+separate key for each transcription URL and sends it directly to that service as a bearer token.
+Reloading the page, reopening the browser or returning to a previously configured URL restores its
+key. Signing out clears the active key. Signing back in with the same account restores the saved
+key for its selected URL. To delete a saved key, select its URL and clear **Service API token**.
+Enter the URL without credentials, query strings or fragments.
 
 You can also set three optional transcription parameters. Leave a field empty to use the service
 default. Parameter support depends on your transcription service and model.
@@ -89,14 +91,15 @@ still applies. Cancellation during an upload cannot retract audio already receiv
   `https://chat.example.com`. An empty allowlist rejects browser requests. Keep model `whisper-1`;
   CapsWriter selects the actual recognizer separately. This feature does not change service settings.
 - If using a personal token, allow `Authorization` in the service's OPTIONS preflight response.
-  Tokens require HTTPS unless the parsed hostname is exactly `localhost`, `127.0.0.1`, or `[::1]`.
+  Saving and sending a token require HTTPS unless the parsed hostname is exactly `localhost`,
+  `127.0.0.1`, or `[::1]`.
   Other HTTP destinations are rejected before microphone permission when a token is present.
   Without a token, HTTP remains available when the browser permits it, but remote HTTP can expose
   audio as well as transcription results. Use HTTPS for private speech sent over the network;
   CORS permission does not encrypt traffic.
   Native omits cookies, Core headers, and referrers and rejects redirects. Enter the final endpoint,
-  not a URL that redirects. Use a token intended for your service and browser usage; other scripts
-  running in the page can access browser memory. Provider support for browser CORS is required.
+  not a URL that redirects. Use a token intended for your service and browser usage. Scripts running
+  on the Native page's origin can read its local storage. Provider support for browser CORS is required.
 
 Each take stops after two minutes. Takes larger than 10 MiB are discarded, and transcription times
 out after 30 seconds. Responses must contain a non-empty JSON `text` string of at most 32,000

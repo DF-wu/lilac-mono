@@ -237,11 +237,11 @@ apps/web/src/components/Settings.tsx  # mounts fork-owned dictation and speech s
 apps/web/src/components/composer-tiptap.ts  # appends literal dictation in one bounded undoable transaction without replacing formatted drafts or badges
 apps/web/src/design-system/ComposerSection.tsx  # exercises production dictation settings and controls in the existing composer specimen
 apps/web/src/pasted-file.ts  # builds UTF-8 attachments for long clipboard text in Native
-apps/web/src/preferences.ts  # scopes dictation, speech and paste preferences to installation and principal and keeps service keys in memory
+apps/web/src/preferences.ts  # scopes preferences to installation and principal, remembers dictation keys per URL, and keeps the read-aloud key in memory
 apps/web/tests/composer-editor.test.ts  # verifies that long-paste attachments preserve draft text and selection
 apps/web/tests/composer-tiptap.test.ts  # verifies literal dictation preserves formatted drafts, attachment identity, limits, and undo
 apps/web/tests/pasted-file.test.ts  # verifies paste threshold boundaries and exact UTF-8 attachment bytes
-apps/web/tests/preferences.test.ts  # verifies scoped preference persistence, paste threshold validation, and memory-only audio service keys
+apps/web/tests/preferences.test.ts  # verifies scoped preferences, paste threshold validation, per-URL dictation keys, and the memory-only read-aloud key
 
 # --- Native read aloud
 apps/web/src/design-system/Messages.tsx  # includes the production speech settings and read-aloud control specimen

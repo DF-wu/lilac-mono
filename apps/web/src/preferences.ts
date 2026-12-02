@@ -34,11 +34,18 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
       try: () => localStorage.getItem(key),
       catch: () => "Storage unavailable",
     }).match({ ok: (value) => value ?? fallback, err: () => fallback });
-  const save = (key: string, value: string) =>
+  const save = (key: string, value: string | null) =>
     Result.try({
-      try: () => localStorage.setItem(key, value),
+      try: () => (value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value)),
       catch: () => "Storage unavailable",
     }).match({ ok: () => {}, err: () => {} });
+  const tokenKeyFor = (endpoint: string) =>
+    validateDictationEndpoint(endpoint, true) ? undefined : `${asrKey}:token:${endpoint}`;
+  const readAsrToken = (endpoint: string) => {
+    const key = tokenKeyFor(endpoint);
+    return key ? read(key, "") : "";
+  };
+  const asrEndpoint = read(`${asrKey}:endpoint`, "");
   const readSpeech = (field: keyof SpeechOptions | "endpoint", fallback: string) =>
     read(`${speechKey}:${field}`, fallback);
   const speechEndpoint = readSpeech("endpoint", "");
@@ -79,16 +86,17 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
       set({ showTokenUsage: value });
       save(tokenUsageKey, String(value));
     },
-    asrEndpoint: read(`${asrKey}:endpoint`, ""),
+    asrEndpoint,
     asrModel: read(`${asrKey}:model`, "whisper-1"),
-    asrToken: "",
+    asrToken: readAsrToken(asrEndpoint),
     asrOptions: {
       language: read(`${asrKey}:language`, ""),
       prompt: read(`${asrKey}:prompt`, ""),
       temperature: read(`${asrKey}:temperature`, ""),
     },
     setAsrEndpoint(value) {
-      set({ asrEndpoint: value, asrToken: "" });
+      if (value === get().asrEndpoint) return;
+      set({ asrEndpoint: value, asrToken: readAsrToken(value) });
       save(`${asrKey}:endpoint`, value && !validateDictationEndpoint(value) ? value : "");
     },
     setAsrModel(value) {
@@ -96,6 +104,8 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
       save(`${asrKey}:model`, value);
     },
     setAsrToken(value) {
+      const key = tokenKeyFor(get().asrEndpoint);
+      if (key) save(key, value || null);
       set({ asrToken: value });
     },
     setAsrOption(key, value) {
