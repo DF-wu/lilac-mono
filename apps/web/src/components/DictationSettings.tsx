@@ -15,7 +15,7 @@ export function DictationSettings({
   const model = useStore(preferences, (state) => state.asrModel);
   const token = useStore(preferences, (state) => state.asrToken);
   const options = useStore(preferences, (state) => state.asrOptions);
-  const error = endpoint ? validateDictationEndpoint(endpoint, token) : undefined;
+  const error = endpoint ? validateDictationEndpoint(endpoint, !!token) : undefined;
   const languageError = validateDictationOptions({ language: options.language });
   const temperatureError = validateDictationOptions({ temperature: options.temperature });
   const actions = preferences.getState();
@@ -61,6 +61,7 @@ export function DictationSettings({
           type="password"
           value={token}
           autoComplete="off"
+          aria-describedby={`${id}-storage`}
           onChange={(event) => actions.setAsrToken(event.target.value)}
         />
       </label>
@@ -117,9 +118,9 @@ export function DictationSettings({
           onChange={(event) => actions.setAsrOption("prompt", event.target.value)}
         />
       </label>
-      <p className="text-sm text-muted-foreground">
-        Dictation settings are saved for your account on this device. The token stays in this tab's
-        memory until reload, sign-out, or a URL change.
+      <p className="text-sm text-muted-foreground" id={`${id}-storage`}>
+        This browser remembers the token for your account and transcription URL. Clear the token
+        field to delete the saved key for this URL.
       </p>
     </section>
   );
