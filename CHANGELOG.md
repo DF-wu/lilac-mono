@@ -12,7 +12,8 @@ When a PR is available, replace the temporary source-commit reference with its P
 ## Recent changes
 
 - **Added — Native dictation options.** Set the input language, transcription prompt and sampling
-  temperature in Dictation settings. [Dictation guide](docs/native-surface.md#microphone-dictation)
+  temperature in Dictation settings. [Dictation guide](docs/native-surface.md#microphone-dictation) ·
+  [PR #152](https://github.com/DF-wu/catalina-mono/pull/152)
 
 - **Fixed — Native microphone dictation.** A WebM recording rejected by New API's duration parser
   can now be transcribed with one automatic WAV retry.
