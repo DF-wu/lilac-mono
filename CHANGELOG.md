@@ -12,7 +12,8 @@ When a PR is available, replace the temporary source-commit reference with its P
 ## Recent changes
 
 - **Fixed — Native microphone dictation.** A WebM recording rejected by New API's duration parser
-  can now be transcribed with one automatic WAV retry. [Dictation setup](docs/native-surface.md#browser-and-service-setup)
+  can now be transcribed with one automatic WAV retry.
+  [Dictation setup](docs/native-surface.md#browser-and-service-setup) · [PR #151](https://github.com/DF-wu/catalina-mono/pull/151)
 
 - **Added — Native read aloud**: play conversation messages with a personal OpenAI-compatible speech
   service. Docs: [read-aloud setup](docs/native-surface.md#read-aloud).
