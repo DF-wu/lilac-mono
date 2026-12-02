@@ -3673,6 +3673,10 @@ const ARCHITECTURE_WORKSPACES = ACTIVE_WORKSPACES.map(([root, packageName]) => {
               category: "wire" as const,
             },
             {
+              identity: { module: "src/dictation.ts", exportName: "isWebmDurationError" },
+              category: "wire" as const,
+            },
+            {
               identity: { module: "src/computer-viewer.ts", exportName: "decodeComputerCommand" },
               category: "wire" as const,
             },

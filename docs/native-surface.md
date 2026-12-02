@@ -65,8 +65,10 @@ still applies. Cancellation during an upload cannot retract audio already receiv
 ### Browser and service setup
 
 - Open Native in a secure context (HTTPS, or browser-trusted localhost) and allow microphone access.
-  Current Chromium and Safari recording formats are negotiated as WebM/Opus or MP4; the service must
-  support the chosen container/codec. There is no audio conversion in Native.
+  Native prefers MP4 and falls back to WebM when the browser supports it. If New API returns HTTP
+  500 with `count_token_failed` because it cannot read a WebM recording's duration, Native converts
+  that take to a 16 kHz mono PCM WAV in the browser and retries once at the same transcription URL.
+  The service must accept WAV for this retry. You do not need to record again.
 - The URL must be reachable **from the browser's device**, not just from Core or a container.
   A loopback URL refers to that device. HTTPS Native pages may block HTTP ASR as mixed content.
   Browser Local Network Access policies may require permission for a local/private service. Use a
