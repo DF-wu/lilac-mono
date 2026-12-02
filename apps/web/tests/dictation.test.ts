@@ -193,12 +193,27 @@ test.each([false, true])(
     const body = request!.body as FormData;
     expect(body.get("model")).toBe("whisper-1");
     expect(body.get("response_format")).toBe("json");
+    expect(["language", "prompt", "temperature"].filter((key) => body.has(key))).toEqual([]);
     const file = body.get("file") as File;
     expect(file.size).toBe(12);
     expect(file.name).toBe(hasMp4 ? "dictation.mp4" : "dictation.webm");
     expect(file.type).toBe(hasMp4 ? "audio/mp4" : "audio/webm;codecs=opus");
   },
 );
+test.each([
+  { language: "中文" },
+  { language: "zh-TW" },
+  { temperature: "-0.1" },
+  { temperature: "1.1" },
+  { temperature: "nope" },
+])("rejects invalid transcription options before requesting permission: %s", async (options) => {
+  const microphone = mock(async () => stream);
+  navigator.mediaDevices.getUserMedia = microphone;
+  const h = harness();
+  await h.take.start({ ...config, ...options });
+  expect(h.errors).toHaveLength(1);
+  expect(microphone).not.toHaveBeenCalled();
+});
 const durationError = {
   message:
     "error getting audio duration: webm duration parsing requires full EBML parser (consider using ffprobe for webm files) (request id: synthetic)",
@@ -230,12 +245,18 @@ test("retries the WebM duration error with a mono PCM WAV of the same take", asy
   });
   globalThis.fetch = fetcher as unknown as typeof fetch;
   const h = harness();
-  await h.take.start(config);
+  await h.take.start({ ...config, language: " ZH ", prompt: " 使用繁體中文。 ", temperature: "0" });
   h.take.stop();
   await h.terminal;
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(decode).toHaveBeenCalledTimes(1);
   const [first, retry] = fetcher.mock.calls;
+  for (const [, request] of fetcher.mock.calls) {
+    const form = request.body as FormData;
+    expect(form.get("language")).toBe("zh");
+    expect(form.get("prompt")).toBe("使用繁體中文。");
+    expect(form.get("temperature")).toBe("0");
+  }
   const webm = (first![1].body as FormData).get("file") as File;
   expect(decode.mock.calls[0]![0]).toEqual(await webm.arrayBuffer());
   expect(retry![0]).toBe(config.endpoint);

@@ -2,7 +2,12 @@ import { Result } from "better-result";
 import { z } from "zod";
 import { dictationWav } from "./dictation-wav";
 
-export type DictationConfig = { endpoint: string; model: string; token: string };
+export type DictationOptions = { language: string; prompt: string; temperature: string };
+export type DictationConfig = {
+  endpoint: string;
+  model: string;
+  token: string;
+} & Partial<DictationOptions>;
 export type DictationState = "idle" | "requesting" | "recording" | "transcribing";
 export const dictationMaxBytes = 10 * 1024 * 1024;
 const transcriptSchema = z.object({ text: z.string().trim().min(1).max(32_000) });
@@ -29,6 +34,16 @@ export function validateDictationEndpoint(value: string, token = ""): string | u
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if (token && url.protocol === "http:" && !loopback)
     return "Service API tokens require HTTPS outside localhost, 127.0.0.1, or [::1].";
+  return undefined;
+}
+
+export function validateDictationOptions(options: Partial<DictationOptions>): string | undefined {
+  const language = options.language?.trim();
+  if (language && !/^[a-z]{2}$/i.test(language))
+    return "Enter a two-letter language code, such as zh or en.";
+  const temperature = options.temperature?.trim();
+  if (temperature && (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(temperature) || Number(temperature) > 1))
+    return "Enter a temperature between 0 and 1.";
   return undefined;
 }
 
@@ -65,6 +80,12 @@ function uploadRecording(
   body.append("file", audio, `dictation.${extension}`);
   body.append("model", config.model.trim() || "whisper-1");
   body.append("response_format", "json");
+  const language = config.language?.trim().toLowerCase();
+  const prompt = config.prompt?.trim();
+  const temperature = config.temperature?.trim();
+  if (language) body.append("language", language);
+  if (prompt) body.append("prompt", prompt);
+  if (temperature) body.append("temperature", String(Number(temperature)));
   return Result.tryPromise({
     try: () =>
       fetch(config.endpoint, {
@@ -161,7 +182,10 @@ export function createDictation(callbacks: {
   }
   async function start(config: DictationConfig) {
     if (take) return;
-    const invalid = validateDictationEndpoint(config.endpoint, config.token) ?? dictationSupport();
+    const invalid =
+      validateDictationEndpoint(config.endpoint, config.token) ??
+      validateDictationOptions(config) ??
+      dictationSupport();
     if (invalid) {
       callbacks.error(invalid);
       return;

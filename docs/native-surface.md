@@ -20,11 +20,21 @@ In **Settings → Settings → Dictation**, enter an API base URL such as
 All other explicit paths are used unchanged, including custom transcription routes.
 Leave it empty to disable dictation. Choose the
 service's model ID; `whisper-1` is the default and the required compatibility ID for CapsWriter.
-An optional service API token is sent as a bearer token. URL and model are saved only for this
+An optional service API token is sent as a bearer token. The URL, model and transcription options are saved only for this
 Native installation and account in this browser. The token stays only in the current tab's memory;
 reload, sign-out, changing accounts/installations, or editing the URL clears it. It is never added to
 Core configuration or Core authentication. Do not enter credentials or tokens in the URL; URLs with
 credentials, query strings, or fragments are rejected and are not saved.
+
+You can also set three optional transcription parameters. Leave a field empty to use the service
+default. Parameter support depends on your transcription service and model.
+
+- **Language** sets the language spoken in the recording. Enter a two-letter code such as `zh` or `en`.
+- **Transcription prompt** guides spelling and style. For Mandarin dictation, for example, enter
+  `請使用繁體中文，產品名稱寫作 Catalina Mono。`
+- **Temperature** sets the sampling temperature from `0` to `1`. Entering `0` explicitly sends zero.
+
+Click-to-record and Hold to dictate use the same settings, including for a WAV retry.
 
 The microphone button appears after a URL is configured. Select **Start dictation**, allow microphone
 access, speak, then select **Stop dictation**. Audio is sent directly from your browser to the
