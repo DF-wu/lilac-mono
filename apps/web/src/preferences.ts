@@ -1,7 +1,7 @@
 import { Result } from "better-result";
 import { createStore } from "zustand/vanilla";
 import type { CacheScope } from "@stanley2058/lilac-client";
-import { validateDictationEndpoint } from "./dictation";
+import { validateDictationEndpoint, type DictationOptions } from "./dictation";
 import { PASTED_TEXT_ATTACHMENT_MIN_LENGTH } from "./pasted-file";
 import { speechDefaults, speechFormats, validateSpeechEndpoint, type SpeechConfig } from "./speech";
 
@@ -54,9 +54,11 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
     asrEndpoint: string;
     asrModel: string;
     asrToken: string;
+    asrOptions: DictationOptions;
     setAsrEndpoint: (value: string) => void;
     setAsrModel: (value: string) => void;
     setAsrToken: (value: string) => void;
+    setAsrOption: (key: keyof DictationOptions, value: string) => void;
     speech: SpeechConfig;
     setSpeechEndpoint: (value: string) => void;
     setSpeechToken: (value: string) => void;
@@ -80,6 +82,11 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
     asrEndpoint: read(`${asrKey}:endpoint`, ""),
     asrModel: read(`${asrKey}:model`, "whisper-1"),
     asrToken: "",
+    asrOptions: {
+      language: read(`${asrKey}:language`, ""),
+      prompt: read(`${asrKey}:prompt`, ""),
+      temperature: read(`${asrKey}:temperature`, ""),
+    },
     setAsrEndpoint(value) {
       set({ asrEndpoint: value, asrToken: "" });
       save(`${asrKey}:endpoint`, value && !validateDictationEndpoint(value) ? value : "");
@@ -90,6 +97,12 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
     },
     setAsrToken(value) {
       set({ asrToken: value });
+    },
+    setAsrOption(key, value) {
+      const { asrOptions } = get();
+      if (asrOptions[key] === value) return;
+      set({ asrOptions: { ...asrOptions, [key]: value } });
+      save(`${asrKey}:${key}`, value);
     },
     speech: {
       endpoint: speechEndpoint && !validateSpeechEndpoint(speechEndpoint) ? speechEndpoint : "",
