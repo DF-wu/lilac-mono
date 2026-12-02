@@ -21,6 +21,8 @@ import {
 import { TooltipProvider } from "./components/ui/tooltip";
 import { Markdown } from "./components/Markdown";
 import { AgentWorkDemo } from "./components/AgentWorkDemo";
+import { TokenUsageSetting } from "./components/TokenUsage";
+import { previewPreferences } from "./preferences";
 import { CitationDemo } from "./components/CitationDemo";
 import { WorkingIndicatorsContext } from "./components/WorkVerb";
 import {
@@ -158,6 +160,9 @@ export default function DesignSystem() {
                 <WorkingIndicatorsContext value={demoWorkingIndicators}>
                   <AgentWorkDemo />
                 </WorkingIndicatorsContext>
+                <div className="mt-6 max-w-xl">
+                  <TokenUsageSetting preferences={previewPreferences} />
+                </div>
               </Section>
               <Section id="appearance" title="Appearance">
                 <div className="max-w-2xl">

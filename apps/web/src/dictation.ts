@@ -1,7 +1,13 @@
 import { Result } from "better-result";
 import { z } from "zod";
+import { dictationWav } from "./dictation-wav";
 
-export type DictationConfig = { endpoint: string; model: string; token: string };
+export type DictationOptions = { language: string; prompt: string; temperature: string };
+export type DictationConfig = {
+  endpoint: string;
+  model: string;
+  token: string;
+} & Partial<DictationOptions>;
 export type DictationState = "idle" | "requesting" | "recording" | "transcribing";
 export const dictationMaxBytes = 10 * 1024 * 1024;
 const transcriptSchema = z.object({ text: z.string().trim().min(1).max(32_000) });
@@ -31,6 +37,16 @@ export function validateDictationEndpoint(value: string, token = ""): string | u
   return undefined;
 }
 
+export function validateDictationOptions(options: Partial<DictationOptions>): string | undefined {
+  const language = options.language?.trim();
+  if (language && !/^[a-z]{2}$/i.test(language))
+    return "Enter a two-letter language code, such as zh or en.";
+  const temperature = options.temperature?.trim();
+  if (temperature && (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(temperature) || Number(temperature) > 1))
+    return "Enter a temperature between 0 and 1.";
+  return undefined;
+}
+
 export function dictationSupport(): string | undefined {
   if (!globalThis.isSecureContext) return "Microphone access needs HTTPS or localhost.";
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined")
@@ -54,17 +70,23 @@ function recordingFormat() {
   );
 }
 
-async function transcribe(
+function uploadRecording(
   audio: Blob,
+  extension: "mp4" | "webm" | "wav",
   config: DictationConfig,
   signal: AbortSignal,
-): Promise<Result<string, string>> {
+) {
   const body = new FormData();
-  const extension = audio.type.startsWith("audio/mp4") ? "mp4" : "webm";
   body.append("file", audio, `dictation.${extension}`);
   body.append("model", config.model.trim() || "whisper-1");
   body.append("response_format", "json");
-  const response = await Result.tryPromise({
+  const language = config.language?.trim().toLowerCase();
+  const prompt = config.prompt?.trim();
+  const temperature = config.temperature?.trim();
+  if (language) body.append("language", language);
+  if (prompt) body.append("prompt", prompt);
+  if (temperature) body.append("temperature", String(Number(temperature)));
+  return Result.tryPromise({
     try: () =>
       fetch(config.endpoint, {
         method: "POST",
@@ -78,17 +100,50 @@ async function transcribe(
     catch: () =>
       "Transcription failed. Check the service URL, CORS, and browser network permissions.",
   });
-  if (response.isErr()) return response;
-  if (!response.value.ok)
+}
+
+const webmDurationError = z.object({
+  error: z.object({
+    code: z.literal("count_token_failed"),
+    message: z.string().regex(/webm duration parsing requires full EBML parser/i),
+  }),
+});
+
+function isWebmDurationError(value: unknown): boolean {
+  return webmDurationError.safeParse(value).success;
+}
+
+async function rejectsWebmDuration(response: Response): Promise<boolean> {
+  if (response.status !== 500) return false;
+  const body = await Result.tryPromise({ try: () => response.json(), catch: () => "Invalid JSON" });
+  return body.match({ ok: isWebmDurationError, err: () => false });
+}
+
+async function readTranscription(response: Response): Promise<Result<string, string>> {
+  if (!response.ok)
     return Result.err(
-      `Transcription failed (HTTP ${response.value.status}). Check the service and token.`,
+      `Transcription failed (HTTP ${response.status}). Check the service and token.`,
     );
   const json = await Result.tryPromise({
-    try: () => response.value.json(),
+    try: () => response.json(),
     catch: () => "The service returned invalid JSON.",
   });
   if (json.isErr()) return json;
   return decodeDictationText(json.value);
+}
+
+function transcribe(audio: Blob, config: DictationConfig, signal: AbortSignal) {
+  return Result.gen(async function* () {
+    const extension = audio.type.startsWith("audio/mp4") ? "mp4" : "webm";
+    const response = yield* Result.await(uploadRecording(audio, extension, config, signal));
+    if (extension !== "webm" || !(await rejectsWebmDuration(response)) || signal.aborted)
+      return readTranscription(response);
+
+    const wav = yield* Result.await(dictationWav(audio, signal, dictationMaxBytes));
+    if (signal.aborted) return Result.err("Dictation cancelled.");
+    const retry = yield* Result.await(uploadRecording(wav, "wav", config, signal));
+    return readTranscription(retry);
+  });
 }
 
 /** One composer take. Cancellation invalidates even late permission and response callbacks. */
@@ -127,7 +182,10 @@ export function createDictation(callbacks: {
   }
   async function start(config: DictationConfig) {
     if (take) return;
-    const invalid = validateDictationEndpoint(config.endpoint, config.token) ?? dictationSupport();
+    const invalid =
+      validateDictationEndpoint(config.endpoint, config.token) ??
+      validateDictationOptions(config) ??
+      dictationSupport();
     if (invalid) {
       callbacks.error(invalid);
       return;

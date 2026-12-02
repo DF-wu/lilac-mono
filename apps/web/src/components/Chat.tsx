@@ -1,6 +1,7 @@
 import type { ModelReasoning } from "@stanley2058/lilac-client-protocol";
 import { Result } from "better-result";
 import { RecentContextProvider } from "./RecentContext";
+import { ReadAloudProvider } from "./ReadAloud";
 import { currentPushDeviceId } from "../push-device";
 import { watchReadLifecycle } from "../read-lifecycle";
 import { useDmRewind } from "../use-dm-rewind";
@@ -145,6 +146,7 @@ export function Chat(props: ChatProps) {
     upload,
     resourceUrl,
     draftCache,
+    preferences,
     drafts: draftStore,
   } = useWorkspace();
   const { thread, threadId } = props;
@@ -1434,29 +1436,35 @@ export function Chat(props: ChatProps) {
         <UploadProgressContext.Provider value={uploadProgress}>
           <RecentContextProvider thread={thread}>
             <QuestionReplyContext value={replyView}>
-              <Timeline
-                optimisticTurn={optimisticTurn}
-                onOptimisticResolved={resolveOptimistic}
-                emptyContent={renderEmptyConversation()}
-                centerEmpty={local || (historyLoaded && !props.loadError)}
-                header={props.header}
-                footer={composer}
-                trailing={trailing}
-                onLatestVisibleChange={setLatestVisible}
-                client={client}
+              <ReadAloudProvider
+                preferences={preferences}
                 threadId={threadId}
-                canEdit={editable && draftLoaded}
-                resourceUrl={messageResourceUrl}
-                upload={recoveryUpload}
-                onRewind={setRewindTarget}
-                rewindDisabled={active || !!rewindAttempt}
-                rewindRestriction={rewindRestriction}
-                timestamps={thread?.kind === "dm"}
-                outline={outline}
-                onAction={onAction}
-                onReaction={onReaction}
-                questions={questionServices}
-              />
+                foreground={props.foreground}
+              >
+                <Timeline
+                  optimisticTurn={optimisticTurn}
+                  onOptimisticResolved={resolveOptimistic}
+                  emptyContent={renderEmptyConversation()}
+                  centerEmpty={local || (historyLoaded && !props.loadError)}
+                  header={props.header}
+                  footer={composer}
+                  trailing={trailing}
+                  onLatestVisibleChange={setLatestVisible}
+                  client={client}
+                  threadId={threadId}
+                  canEdit={editable && draftLoaded}
+                  resourceUrl={messageResourceUrl}
+                  upload={recoveryUpload}
+                  onRewind={setRewindTarget}
+                  rewindDisabled={active || !!rewindAttempt}
+                  rewindRestriction={rewindRestriction}
+                  timestamps={thread?.kind === "dm"}
+                  outline={outline}
+                  onAction={onAction}
+                  onReaction={onReaction}
+                  questions={questionServices}
+                />
+              </ReadAloudProvider>
             </QuestionReplyContext>
           </RecentContextProvider>
         </UploadProgressContext.Provider>

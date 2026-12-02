@@ -51,7 +51,13 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
-  for (const key of ["navigator", "MediaRecorder", "isSecureContext", "fetch"]) {
+  for (const key of [
+    "navigator",
+    "MediaRecorder",
+    "OfflineAudioContext",
+    "isSecureContext",
+    "fetch",
+  ]) {
     const descriptor = original[key];
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
     else Reflect.deleteProperty(globalThis, key);
@@ -187,12 +193,168 @@ test.each([false, true])(
     const body = request!.body as FormData;
     expect(body.get("model")).toBe("whisper-1");
     expect(body.get("response_format")).toBe("json");
+    expect(["language", "prompt", "temperature"].filter((key) => body.has(key))).toEqual([]);
     const file = body.get("file") as File;
     expect(file.size).toBe(12);
     expect(file.name).toBe(hasMp4 ? "dictation.mp4" : "dictation.webm");
     expect(file.type).toBe(hasMp4 ? "audio/mp4" : "audio/webm;codecs=opus");
   },
 );
+test.each([
+  { language: "中文" },
+  { language: "zh-TW" },
+  { temperature: "-0.1" },
+  { temperature: "1.1" },
+  { temperature: "nope" },
+])("rejects invalid transcription options before requesting permission: %s", async (options) => {
+  const microphone = mock(async () => stream);
+  navigator.mediaDevices.getUserMedia = microphone;
+  const h = harness();
+  await h.take.start({ ...config, ...options });
+  expect(h.errors).toHaveLength(1);
+  expect(microphone).not.toHaveBeenCalled();
+});
+const durationError = {
+  message:
+    "error getting audio duration: webm duration parsing requires full EBML parser (consider using ffprobe for webm files) (request id: synthetic)",
+  type: "new_api_error",
+  code: "count_token_failed",
+};
+const decodedAudio = {
+  numberOfChannels: 2,
+  length: 3,
+  sampleRate: 16_000,
+  getChannelData: (channel: number) => Float32Array.from(channel ? [-1, -1, 1] : [-1, 1, 1]),
+};
+function installDecoder(decodeAudioData: (input: ArrayBuffer) => Promise<typeof decodedAudio>) {
+  Object.defineProperty(globalThis, "OfflineAudioContext", {
+    configurable: true,
+    value: class {
+      decodeAudioData = decodeAudioData;
+    },
+  });
+}
+test("retries the WebM duration error with a mono PCM WAV of the same take", async () => {
+  const decode = mock(async (_input: ArrayBuffer) => decodedAudio);
+  installDecoder(decode);
+  const fetcher = mock(async (_url: string, options: RequestInit) => {
+    const file = (options.body as FormData).get("file") as File;
+    if (file.name === "dictation.webm")
+      return Response.json({ error: durationError }, { status: 500 });
+    return Response.json({ text: "Recovered speech" });
+  });
+  globalThis.fetch = fetcher as unknown as typeof fetch;
+  const h = harness();
+  await h.take.start({ ...config, language: " ZH ", prompt: " 使用繁體中文。 ", temperature: "0" });
+  h.take.stop();
+  await h.terminal;
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(decode).toHaveBeenCalledTimes(1);
+  const [first, retry] = fetcher.mock.calls;
+  for (const [, request] of fetcher.mock.calls) {
+    const form = request.body as FormData;
+    expect(form.get("language")).toBe("zh");
+    expect(form.get("prompt")).toBe("使用繁體中文。");
+    expect(form.get("temperature")).toBe("0");
+  }
+  const webm = (first![1].body as FormData).get("file") as File;
+  expect(decode.mock.calls[0]![0]).toEqual(await webm.arrayBuffer());
+  expect(retry![0]).toBe(config.endpoint);
+  expect(retry![1]).toMatchObject({
+    method: "POST",
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    headers: { Authorization: `Bearer ${config.token}` },
+  });
+  expect(retry![1].signal).toBe(first![1].signal);
+  const body = retry![1].body as FormData;
+  expect(body.get("model")).toBe(config.model);
+  expect(body.get("response_format")).toBe("json");
+  const file = body.get("file") as File;
+  expect(file.name).toBe("dictation.wav");
+  expect(file.type).toBe("audio/wav");
+  const wav = Buffer.from(await file.arrayBuffer());
+  expect(wav.toString("ascii", 0, 4)).toBe("RIFF");
+  expect(wav.readUInt32LE(4)).toBe(wav.length - 8);
+  expect(wav.toString("ascii", 8, 16)).toBe("WAVEfmt ");
+  expect(wav.readUInt16LE(20)).toBe(1);
+  expect(wav.readUInt16LE(22)).toBe(1);
+  expect(wav.readUInt32LE(24)).toBe(16_000);
+  expect(wav.readUInt32LE(28)).toBe(32_000);
+  expect(wav.readUInt16LE(32)).toBe(2);
+  expect(wav.readUInt16LE(34)).toBe(16);
+  expect(wav.toString("ascii", 36, 40)).toBe("data");
+  expect(wav.readUInt32LE(40)).toBe(6);
+  expect([44, 46, 48].map((offset) => wav.readInt16LE(offset))).toEqual([-32768, 0, 32767]);
+  expect(h.errors).toEqual([]);
+  expect(h.texts).toEqual(["Recovered speech"]);
+});
+test.each([
+  { label: "MP4 recording", mp4: true, status: 500, error: durationError },
+  { label: "HTTP 401", mp4: false, status: 401, error: durationError },
+  {
+    label: "another error code",
+    mp4: false,
+    status: 500,
+    error: { ...durationError, code: "upstream_error" },
+  },
+  {
+    label: "another token-count failure",
+    mp4: false,
+    status: 500,
+    error: { ...durationError, message: "error getting model tokens" },
+  },
+])("keeps a single request for $label", async ({ mp4, status, error }) => {
+  supportsMp4 = mp4;
+  const decode = mock(async () => decodedAudio);
+  installDecoder(decode);
+  const fetcher = mock(async () => Response.json({ error }, { status }));
+  globalThis.fetch = fetcher as unknown as typeof fetch;
+  const h = harness();
+  await h.take.start(config);
+  h.take.stop();
+  await h.terminal;
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(decode).not.toHaveBeenCalled();
+  expect(h.errors).toHaveLength(1);
+  expect(h.errors[0]).toContain(`HTTP ${status}`);
+});
+test("a failed WAV retry surfaces one error and stops", async () => {
+  installDecoder(async () => decodedAudio);
+  const fetcher = mock(async () => Response.json({ error: durationError }, { status: 500 }));
+  globalThis.fetch = fetcher as unknown as typeof fetch;
+  const h = harness();
+  await h.take.start(config);
+  h.take.stop();
+  await h.terminal;
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(h.errors).toHaveLength(1);
+  expect(h.texts).toEqual([]);
+});
+test("cancel during WebM decoding prevents the WAV upload", async () => {
+  const decoding = Promise.withResolvers<void>();
+  const decoded = Promise.withResolvers<typeof decodedAudio>();
+  installDecoder(() => {
+    decoding.resolve();
+    return decoded.promise;
+  });
+  const fetcher = mock(async () => Response.json({ error: durationError }, { status: 500 }));
+  globalThis.fetch = fetcher as unknown as typeof fetch;
+  const h = harness();
+  await h.take.start(config);
+  h.take.stop();
+  await Promise.race([decoding.promise, h.terminal]);
+  expect(h.errors).toEqual([]);
+  h.take.cancel();
+  decoded.resolve(decodedAudio);
+  // Drain the resolved decoder's promise continuations before checking for a second request.
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(h.states.at(-1)).toBe("idle");
+  expect(h.errors).toEqual([]);
+  expect(h.texts).toEqual([]);
+});
 test("cancels late permission without recording or uploading", async () => {
   const permission = Promise.withResolvers<MediaStream>();
   navigator.mediaDevices.getUserMedia = () => permission.promise;

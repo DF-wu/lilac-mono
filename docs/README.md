@@ -52,6 +52,9 @@ Language: [`English (primary / canonical)`](../README.md) · [`Traditional Chine
 
 | Document | Contents |
 | --- | --- |
+| [`../DEVELOPMENT.md`](../DEVELOPMENT.md) | Development commands and required PR, documentation, branch, worktree, and milestone closeout |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | Change outcomes, historical feature baseline, PR/commit references, and links to durable guides |
+| [`repository-maintenance-2026-12-02.md`](./repository-maintenance-2026-12-02.md) | Complete PR index, consolidated historical-report status, published retention tags, and verified branch cleanup |
 | [`../AGENTS.md`](../AGENTS.md) | Repository commands, test rules, and TypeScript conventions |
 | [`../DEVELOPMENT.md#remote-runner`](../DEVELOPMENT.md#remote-runner) | Native Rust runner used by Core SSH tools: builds, toolchain, and parity tests |
 | [`agents/issue-tracker.md`](./agents/issue-tracker.md) | How open and deferred work is tracked in local Markdown files and when issue documents are removed |

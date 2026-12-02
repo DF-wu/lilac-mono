@@ -5,6 +5,7 @@ import {
   createDictation,
   dictationSupport,
   validateDictationEndpoint,
+  validateDictationOptions,
   type DictationState,
 } from "../dictation";
 import type { createPreferences } from "../preferences";
@@ -46,6 +47,9 @@ export function DictationButton({
   const endpoint = useStore(preferences, (state) => state.asrEndpoint);
   const model = useStore(preferences, (state) => state.asrModel);
   const token = useStore(preferences, (state) => state.asrToken);
+  const options = useStore(preferences, (state) => state.asrOptions);
+  const settingsError =
+    validateDictationEndpoint(endpoint, token) ?? validateDictationOptions(options);
   const workspace = useOptionalWorkspace();
   const binding = useStore(
     workspace?.keybindings ?? previewKeybindings,
@@ -72,7 +76,7 @@ export function DictationButton({
   useImperativeHandle(ref, () => ({ cancel: dictation.cancel }), [dictation]);
   useLayoutEffect(
     () => () => dictation.cancel(),
-    [dictation, preferences, documentKey, disabled, replacement, endpoint, model, token],
+    [dictation, preferences, documentKey, disabled, replacement, endpoint, model, token, options],
   );
   useLayoutEffect(() => {
     const cancel = () => {
@@ -92,7 +96,7 @@ export function DictationButton({
   useLayoutEffect(() => {
     if (!workspace || !binding || disabled || !endpoint) return;
     function eligible(target: EventTarget | null = document.activeElement) {
-      if (disabled || !endpoint || validateDictationEndpoint(endpoint, token)) return false;
+      if (disabled || !endpoint || settingsError) return false;
       if (
         document.hidden ||
         shortcutOverlayOpen() ||
@@ -148,7 +152,7 @@ export function DictationButton({
         attributes: true,
         attributeFilter: ["contenteditable"],
       });
-      void dictation.start({ endpoint, model, token });
+      void dictation.start({ endpoint, model, token, ...options });
     };
     const up = (event: KeyboardEvent) => {
       if (!held.current || !binding || !bindingReleased(event.code, binding)) return;
@@ -198,32 +202,16 @@ export function DictationButton({
     endpoint,
     model,
     token,
+    options,
+    settingsError,
   ]);
   if (!endpoint) return null;
-  const unavailable = validateDictationEndpoint(endpoint, token) ?? dictationSupport();
+  const unavailable = settingsError ?? dictationSupport();
   const recording = state === "recording";
   const busy = state !== "idle";
   const label = recording ? "Stop dictation" : "Start dictation";
   return (
     <span ref={controls} className="contents">
-      <IconButton
-        label={label}
-        shortcut="holdToDictate"
-        tooltip={unavailable ?? label}
-        className="rounded-full"
-        disabled={disabled || !!unavailable || (busy && !recording)}
-        aria-pressed={recording}
-        onClick={() => {
-          if (held.current) return;
-          if (recording) {
-            dictation.stop();
-            return;
-          }
-          void dictation.start({ endpoint, model, token });
-        }}
-      >
-        {recording ? <Square className="text-destructive" /> : <Mic />}
-      </IconButton>
       {busy ? (
         <>
           <span role="status" className="truncate text-xs text-muted-foreground">
@@ -238,6 +226,24 @@ export function DictationButton({
           </IconButton>
         </>
       ) : null}
+      <IconButton
+        label={label}
+        shortcut="holdToDictate"
+        tooltip={unavailable ?? label}
+        className="rounded-full"
+        disabled={disabled || !!unavailable || (busy && !recording)}
+        aria-pressed={recording}
+        onClick={() => {
+          if (held.current) return;
+          if (recording) {
+            dictation.stop();
+            return;
+          }
+          void dictation.start({ endpoint, model, token, ...options });
+        }}
+      >
+        {recording ? <Square className="text-destructive" /> : <Mic />}
+      </IconButton>
     </span>
   );
 }

@@ -1,6 +1,11 @@
 import { projectMessagesFor, resolveAiSdkHistoryProfile } from "../provider-history";
 import { prepareAnthropicToolSearch, seedAnthropicToolSearch } from "./tool-search";
-import type { LanguageModel, ToolSet, Experimental_DownloadFunction as DownloadFunction } from "ai";
+import type {
+  LanguageModel,
+  LanguageModelUsage,
+  ToolSet,
+  Experimental_DownloadFunction as DownloadFunction,
+} from "ai";
 import { Result } from "better-result";
 import { AgentAdapterFailure, type AgentAdapter, type AgentExecution } from "../../agent-adapter";
 import { createAgentEventChannel } from "../../agent-execution-events";
@@ -61,13 +66,14 @@ export class ModelCallAgentAdapter<TOOLS extends ToolSet = ToolSet> implements A
     const finish = async (): Promise<void> => {
       const outcome = resultOutcome(
         await captureAgentPromise(() =>
-          this.run(context.host, context.attemptId, (responseId, usage) => {
+          this.run(context.host, context.attemptId, (responseId, usage, reportedUsage) => {
             channel.push({
               attemptId: context.attemptId,
               sequence: sequence++,
               type: "usage",
               responseId,
               usage,
+              reportedUsage,
             });
           }),
         ),
@@ -140,7 +146,11 @@ export class ModelCallAgentAdapter<TOOLS extends ToolSet = ToolSet> implements A
   private async run(
     host: AgentExecutionHost<TOOLS>,
     attemptId: string,
-    usage: (responseId: string, usage: import("ai").LanguageModelUsage) => void,
+    usage: (
+      responseId: string,
+      usage: LanguageModelUsage,
+      reportedUsage: LanguageModelUsage | undefined,
+    ) => void,
   ): Promise<void> {
     let lengthRecoveryAttempted = false;
     let providerExecutedTool = false;
@@ -253,7 +263,7 @@ export class ModelCallAgentAdapter<TOOLS extends ToolSet = ToolSet> implements A
           modelTurnCompleted = true;
           phase = "post-model";
           await host.commitTurn(turn);
-          usage(`${attemptId}:${prepared.step}`, turn.totalUsage);
+          usage(`${attemptId}:${prepared.step}`, turn.totalUsage, turn.reportedUsage);
           const hasLocalTools = turn.finishReason !== "length" && turn.toolCalls.length > 0;
           const hasCompletedToolExchange =
             turn.finishReason === "tool-calls" &&

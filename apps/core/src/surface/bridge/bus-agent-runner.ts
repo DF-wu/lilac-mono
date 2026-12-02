@@ -237,6 +237,7 @@ import {
   createAgentOutputPublisher,
 } from "./bus-agent-runner/output-publisher";
 import { createTransientModelRetryController } from "./bus-agent-runner/transient-retry";
+import { createNativeTurnUsage } from "./bus-agent-runner/native-turn-usage";
 import {
   type materializeClaudeCodeRunResult,
   type MaterializedClaudeCodeRun,
@@ -3913,6 +3914,11 @@ export async function startBusAgentRunner(params: {
       lastTurnFinishReason?: FinishReason;
     } = {};
     const runSpeed = createRunSpeedTracker();
+    const nativeUsage = nativeOutput
+      ? createNativeTurnUsage(next.recovery !== undefined)
+      : undefined;
+    let nativeFirstTextAt: number | undefined;
+    let nativeRunEndedAt: number | undefined;
     let completedCompactionCount = 0;
     const streamWarnings: CallWarning[] = [];
     const modelCapabilityConfig = cfg.models.capability;
@@ -4007,7 +4013,15 @@ export async function startBusAgentRunner(params: {
       const state = ({ completed: "complete", cancelled: "canceled", failed: "failed" } as const)[
         kind
       ];
-      const result = await nativeOutput.terminal(state);
+      const result = await nativeOutput.terminal(
+        state,
+        nativeUsage?.summarize({
+          state,
+          startedAt: runStartedAt,
+          endedAt: nativeRunEndedAt,
+          firstTextAt: nativeFirstTextAt,
+        }),
+      );
       const failure = result.match({ ok: () => null, err: (error) => error });
       if (failure) {
         shouldTerminalizeRequest = false;
@@ -5005,6 +5019,7 @@ export async function startBusAgentRunner(params: {
             activeModelIndex = nextFallback.index;
             didSwitchModel = true;
             telemetryDidSwitchModel = true;
+            nativeUsage?.markPartial();
             modelCapabilityInfo = nextBinding.capabilityInfo;
             costEstimateStatus = nextBinding.costEstimateStatus;
             costEstimateReason = nextBinding.costEstimateReason;
@@ -6062,6 +6077,8 @@ export async function startBusAgentRunner(params: {
               }
             }
 
+            if (event.type === "model_usage") nativeUsage?.record(event.usage);
+
             if (event.type === "turn_start") {
               runWait.resume();
               runSpeed.resume();
@@ -6186,6 +6203,7 @@ export async function startBusAgentRunner(params: {
             }
 
             if (event.type === "turn_abort") {
+              nativeUsage?.markPartial();
               nativeOutput?.stepEnd("canceled");
               if (bufferNoReplyTurnText) {
                 finalText = finalText.slice(0, turnTextStartIndex);
@@ -6205,6 +6223,7 @@ export async function startBusAgentRunner(params: {
               event.type === "turn_retry" ||
               (event.type === "messages_reset" && event.reason === "recovery")
             ) {
+              nativeUsage?.markPartial();
               nativeOutput?.reset(crypto.randomUUID(), nativeStepId());
               if (event.type === "messages_reset") {
                 const retainedToolCallIds = toolCallIdsFromMessages(event.messages);
@@ -6289,6 +6308,7 @@ export async function startBusAgentRunner(params: {
               event.type === "message_update" &&
               event.assistantMessageEvent.type === "text_delta"
             ) {
+              if (nativeUsage) nativeFirstTextAt ??= Date.now();
               const phase =
                 openAIMessagePhase(event.assistantMessageEvent.raw.providerMetadata) ??
                 assistantTextPhaseByPartId.get(event.assistantMessageEvent.id);
@@ -6938,6 +6958,7 @@ export async function startBusAgentRunner(params: {
           runWait.resume();
           runSpeed.resume();
           runIdleWatchdog?.stop();
+          if (nativeUsage) nativeRunEndedAt = Date.now();
 
           let isCancelled = cancelledByRequestId.has(headers.request_id);
           if (isCancelled) {

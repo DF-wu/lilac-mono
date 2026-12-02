@@ -198,6 +198,38 @@ function nativePrompt(
 }
 
 describe("native runtime integration", () => {
+  test("routes model usage through native output into the synced turn", async () => {
+    const fixture = await createNativeIntegrationFixture();
+    try {
+      const { client } = fixture.connect();
+      const viewer = (await client.bootstrap.get({})).viewer;
+      const thread = await client.threads.create({
+        commandId: crypto.randomUUID(),
+        title: "Token usage",
+      });
+      await client.inputs.submit(nativePrompt(thread.id, "Reply with usage"));
+      await waitForStore(fixture.store, () => {
+        const snapshot = integrationValue(fixture.store.sync(viewer.id, thread.id));
+        return (
+          snapshot.kind === "window" &&
+          snapshot.slots.some((slot) => slot.kind === "ready" && slot.state === "complete")
+        );
+      });
+
+      const snapshot = await client.threads.sync({ threadId: thread.id });
+      if (snapshot.kind !== "window") throw new Error("Expected native window");
+      expect(snapshot.slots).toContainEqual(
+        expect.objectContaining({
+          kind: "ready",
+          state: "complete",
+          usage: expect.objectContaining({ inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }),
+        }),
+      );
+    } finally {
+      await fixture.close();
+    }
+  });
+
   test("attachment.add_files stores native resources and links projected replies", async () => {
     let fixture: Awaited<ReturnType<typeof createNativeIntegrationFixture>>;
     let threadId = "";

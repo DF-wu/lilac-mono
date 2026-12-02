@@ -41,6 +41,7 @@ GitHub 位置、改名盤點和既有部署的相容性見 [Catalina Mono 改名
 | Telegram surface | DMs、群組、forum topics、串流 HTML 回覆、取消、reaction、command menu、inbound/outbound attachments、workflow cards、同 surface tools，以及納入跨 surface 對話記憶的 Telegram 歷史 | 預設停用；僅 long polling；記憶以每個聊天或 topic 為一個 thread |
 | Native 對話錄製 | 將 Native 使用者訊息、可見的助理文字及已就緒的附件傳到 Discord。詳見[設定與投遞保證](./docs/native-discord-mirror.md) | 預設停用，啟用後才開始盡力投遞。可選擇每段對話一個 Discord 子討論串 |
 | Native 麥克風聽寫 | 瀏覽器錄音後把轉錄文字附加到草稿。詳見[聽寫設定](./docs/native-surface.md#microphone-dictation) | 須手動啟用，並使用瀏覽器可連線且允許 Native 來源的轉錄服務 |
+| Native 訊息朗讀 | 用自訂的 OpenAI-compatible 語音服務朗讀對話中的個別訊息。詳見[朗讀設定](./docs/native-surface.md#read-aloud) | 須手動啟用。瀏覽器須能連到服務，服務也須允許 Native 網頁的來源 |
 | OpenAI-compatible 圖像 provider | 將 operator 的 OpenAI-compatible endpoint 以 `providers.openaiCompatible` 提供給上游的 `generate.image` scripts，並在 `image-generation` skill 附上 gateway recipe | 需要 `OPENAI_COMPATIBLE_BASE_URL`；restricted caller 不能執行圖像 script；provider 之間無自動 fallback |
 | OpenAI `web.search` provider | `tools.web.extract.providers` 填入 `openai` 後，`web.search` 改走 OpenAI Responses 的 `web_search` 工具，回傳答案引用的來源 | 支援 Core 設定 v2 與 v3。`web.extract` 會略過。日期限制透過提示詞傳達給模型 |
 | Custom media plugin | 可部署的 Level 2 image/video plugin 範例，示範嚴格設定與檔案安全處理 | Plugin 是 trusted in-process code；restricted caller 目前不能使用 external callables |

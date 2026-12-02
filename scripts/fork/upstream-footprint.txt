@@ -7,6 +7,7 @@
 .github/workflows/release.yaml  # F21: verified publication, Catalina Mono release title and stable repository ID for Core tag ownership
 .gitignore  # ignores local agent state directories
 .oxfmtrc.json  # ignores local agent state directories
+AGENTS.md  # fork development lifecycle and PR closeout requirements
 Dockerfile  # container identity variants (CONTAINER_USER/UID build args)
 DEVELOPMENT.md  # Catalina Mono project identity and PR119 bounded SSH cleanup guidance
 MIGRATIONS.md  # F16/F23: offline historical blob cutover, current compatibility and rollback boundaries
@@ -115,7 +116,7 @@ docs/core-config-migrations.md  # documents fork v2 config keys
 docs/docker-deployment.md  # documents container identity variants and optional native Discord recording setup
 docs/heartbeat.md  # clarifies that the fork's Telegram surface is not a heartbeat default destination
 docs/installation.md  # distinguishes Catalina Mono releases and documents variant-specific data ownership
-docs/native-surface.md  # documents fork-only Discord recording and browser dictation setup, delivery guarantees, and limits
+docs/native-surface.md  # documents fork-only Discord recording, browser dictation, and read-aloud setup and behavior
 package.json  # Catalina Mono private workspace name and fork lint, format, typecheck and footprint commands
 packages/agent/adapters/ai-sdk/adapter.ts  # executes parsed local tool calls on nonstandard finish reasons
 packages/agent/auto-compaction.ts  # applies the existing current-input boundary in compaction preflight; selection policy is owned by this upstream module
@@ -230,17 +231,20 @@ packages/fs/src/node-host.ts  # PR119: reads a bounded prefix from the opened ha
 apps/remote-runner/src/fsops.rs  # PR119: bounded prefix reads observe growth after opened-handle metadata
 
 # --- Native browser microphone dictation
-apps/web/src/components/Chat.tsx  # cancels dictation when a chat stays mounted after navigation
+apps/web/src/components/Chat.tsx  # cancels dictation and read-aloud playback on conversation navigation
 apps/web/src/components/Composer.tsx  # mounts the fork-owned dictation controls and cancels takes before existing submit actions
-apps/web/src/components/Settings.tsx  # mounts fork-owned dictation settings in the existing account options panel
+apps/web/src/components/Settings.tsx  # mounts fork-owned dictation and speech settings in the account options panel
 apps/web/src/components/composer-tiptap.ts  # appends literal dictation in one bounded undoable transaction without replacing formatted drafts or badges
 apps/web/src/design-system/ComposerSection.tsx  # exercises production dictation settings and controls in the existing composer specimen
 apps/web/src/pasted-file.ts  # builds UTF-8 attachments for long clipboard text in Native
-apps/web/src/preferences.ts  # scopes dictation and paste threshold preferences to installation and principal while keeping service tokens in memory
+apps/web/src/preferences.ts  # scopes dictation, speech and paste preferences to installation and principal and keeps service keys in memory
 apps/web/tests/composer-editor.test.ts  # verifies that long-paste attachments preserve draft text and selection
 apps/web/tests/composer-tiptap.test.ts  # verifies literal dictation preserves formatted drafts, attachment identity, limits, and undo
 apps/web/tests/pasted-file.test.ts  # verifies paste threshold boundaries and exact UTF-8 attachment bytes
-apps/web/tests/preferences.test.ts  # verifies scoped preference persistence, paste threshold validation, and memory-only dictation tokens
+apps/web/tests/preferences.test.ts  # verifies scoped preference persistence, paste threshold validation, and memory-only audio service keys
+
+# --- Native read aloud
+apps/web/src/design-system/Messages.tsx  # includes the production speech settings and read-aloud control specimen
 
 # --- PR127 mechanical integration
 __tests__/run-gates.test.ts  # preserves explicit custom-media and fork typecheck coverage under the upstream split gate runner
@@ -270,3 +274,27 @@ apps/web/src/assets/logo.svg  # shared Catalina Mono brand mark
 apps/web/src/components/LilacMark.tsx  # replaced by the Catalina Mono wordmark
 apps/web/src/design-system/Layout.tsx  # uses the production Catalina Mono wordmark specimen
 apps/web/src/styles.css  # removes the flower mark styles and aligns the sign-in heading
+
+# --- Native reply token usage
+apps/core/src/surface/native/output-projection.ts  # project and replay Native reply usage on terminal output
+apps/core/src/surface/native/output.ts  # publish optional Native reply usage in terminal output
+apps/core/src/surface/native/store-client.test.ts  # cover persisted and replayed Native reply usage
+apps/core/tests/surface/bridge/bus-agent-runner-recovery.test.ts  # verify terminal usage while preserving Native silent replies
+apps/core/tests/surface/native/integration.test.ts  # cover Native reply usage through the production runtime
+apps/web/src/agent-work-fixtures.ts  # show complete and partial reply usage in the design-system conversation
+apps/web/src/components/TimelineTurn.tsx  # attaches Native usage to replies or terminal status and mounts read aloud in the message toolbar
+apps/web/tests/agent-work-demo.test.tsx  # cover reply usage controls and silent turns in the conversation renderer
+packages/agent/adapters/ai-sdk/model-call.ts  # capture provider usage before multi-step SDK aggregation loses field presence
+packages/agent/adapters/openai-responses/adapter.test.ts  # test per-response usage presence and de-duplication
+packages/agent/adapters/openai-responses/adapter.ts  # emit provider-reported usage once per terminal model response
+packages/agent/agent-adapter.ts  # carry presence-aware model usage beside the existing aggregate
+packages/agent/agent-executor.ts  # forward the observation once from adapter accounting to Core
+packages/agent/agent-runtime-support.ts  # declare the per-model-response usage event
+packages/claude-code-bridge/claude-sdk-call.ts  # capture provider-reported usage from the direct Claude SDK path
+packages/claude-code-bridge/tests/claude-sdk-call.test.ts  # verify the distinction between reported zero and unavailable Claude cache fields
+packages/client-protocol/src/replay.ts  # decode optional Native reply usage in snapshots and live updates
+packages/client/src/cache.ts  # isolate replay cache rows that carry optional Native reply usage
+packages/client/src/thread-store.ts  # apply Native reply usage and clear it when a turn is reopened
+packages/client/tests/thread-store.test.ts  # cover replay and reset of Native reply usage
+packages/event-bus/native-output.ts  # carry optional Native reply usage on the terminal event
+packages/event-bus/tests/native-output.test.ts  # cover Native usage codec compatibility and bounds

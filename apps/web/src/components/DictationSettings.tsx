@@ -1,8 +1,9 @@
 import { useId } from "react";
 import { useStore } from "zustand";
 import type { createPreferences } from "../preferences";
-import { validateDictationEndpoint } from "../dictation";
+import { validateDictationEndpoint, validateDictationOptions } from "../dictation";
 import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
 
 export function DictationSettings({
   preferences,
@@ -13,7 +14,10 @@ export function DictationSettings({
   const endpoint = useStore(preferences, (state) => state.asrEndpoint);
   const model = useStore(preferences, (state) => state.asrModel);
   const token = useStore(preferences, (state) => state.asrToken);
+  const options = useStore(preferences, (state) => state.asrOptions);
   const error = endpoint ? validateDictationEndpoint(endpoint, token) : undefined;
+  const languageError = validateDictationOptions({ language: options.language });
+  const temperatureError = validateDictationOptions({ temperature: options.temperature });
   const actions = preferences.getState();
   return (
     <section className="space-y-4 mb-8" aria-label="Dictation">
@@ -60,8 +64,61 @@ export function DictationSettings({
           onChange={(event) => actions.setAsrToken(event.target.value)}
         />
       </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 content-start gap-2 text-sm">
+          <label htmlFor={`${id}-language`}>Language (optional)</label>
+          <Input
+            id={`${id}-language`}
+            value={options.language}
+            placeholder="Auto-detect"
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => actions.setAsrOption("language", event.target.value)}
+            aria-invalid={!!languageError}
+            aria-describedby={`${id}-language-help`}
+          />
+          <p
+            id={`${id}-language-help`}
+            className={languageError ? "text-destructive" : "text-muted-foreground"}
+            aria-live="polite"
+          >
+            {languageError ?? "Two-letter language code, such as zh or en."}
+          </p>
+        </div>
+        <div className="grid min-w-0 content-start gap-2 text-sm">
+          <label htmlFor={`${id}-temperature`}>Temperature (optional)</label>
+          <Input
+            id={`${id}-temperature`}
+            inputMode="decimal"
+            value={options.temperature}
+            placeholder="Service default"
+            autoComplete="off"
+            onChange={(event) => actions.setAsrOption("temperature", event.target.value)}
+            aria-invalid={!!temperatureError}
+            aria-describedby={`${id}-temperature-help`}
+          />
+          <p
+            id={`${id}-temperature-help`}
+            className={temperatureError ? "text-destructive" : "text-muted-foreground"}
+            aria-live="polite"
+          >
+            {temperatureError ?? "Enter 0 to 1. Lower values favor more consistent wording."}
+          </p>
+        </div>
+      </div>
+      <label className="grid gap-2 text-sm" htmlFor={`${id}-prompt`}>
+        Transcription prompt (optional)
+        <Textarea
+          id={`${id}-prompt`}
+          className="max-h-40"
+          value={options.prompt}
+          placeholder="Use Traditional Chinese and spell the product name Catalina."
+          onChange={(event) => actions.setAsrOption("prompt", event.target.value)}
+        />
+      </label>
       <p className="text-sm text-muted-foreground">
-        URL and model are saved for your account on this device. The token stays in this tab's
+        Dictation settings are saved for your account on this device. The token stays in this tab's
         memory until reload, sign-out, or a URL change.
       </p>
     </section>

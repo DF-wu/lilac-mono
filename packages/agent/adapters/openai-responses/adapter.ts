@@ -21,6 +21,7 @@ import type { AgentExecutionHost } from "../../agent-execution-host";
 import { captureAgentPromise, captureAgentOperation, isAgentPanic } from "../../failure-adapters";
 import { resultOutcome, lengthRecoveryContinueMessage } from "../../agent-runtime-support";
 import { snapshotAgentMessage } from "../../message-clone";
+import { reportedModelUsage } from "../../reported-model-usage";
 import { openAIRequestCodec } from "./input";
 import { openAIResponseCodec } from "./output";
 import type {
@@ -600,10 +601,7 @@ class OpenAIResponsesExecution implements AgentExecution {
       case "ignored":
         return Result.ok("continue");
       case "error": {
-        if (event.response?.usage && !this.accounted.has(event.response.id)) {
-          this.accounted.add(event.response.id);
-          this.emit({ type: "usage", responseId: event.response.id, usage: event.response.usage });
-        }
+        if (event.response) this.accountUsage(event.response);
         return Result.err(
           new AgentAdapterFailure({
             reason: "unavailable",
@@ -934,10 +932,7 @@ class OpenAIResponsesExecution implements AgentExecution {
     parent.complete = projected.value;
     parent.response = response;
     this.emit({ type: "message", phase: "end", message: projected.value.assistant });
-    if (response.usage && !this.accounted.has(response.id)) {
-      this.accounted.add(response.id);
-      this.emit({ type: "usage", responseId: response.id, usage: response.usage });
-    }
+    this.accountUsage(response);
     if (projected.value.calls.length > 0) {
       parent.toolsStarted = true;
       const work = this.executeParentTools(parent, signal);
@@ -947,6 +942,16 @@ class OpenAIResponsesExecution implements AgentExecution {
     }
     parent.toolsSettled = true;
     return await this.advance(parent, signal);
+  }
+  private accountUsage(response: OpenAIResponse): void {
+    if (this.accounted.has(response.id)) return;
+    this.accounted.add(response.id);
+    this.emit({
+      type: "usage",
+      responseId: response.id,
+      usage: response.usage,
+      reportedUsage: reportedModelUsage(response.usage),
+    });
   }
   private checkpointTool(parent: ParentResponse, result: AgentToolResult): void {
     if (this.ended || this.closing || this.controller.signal.aborted) return;
