@@ -11,6 +11,11 @@ When a PR is available, replace the temporary source-commit reference with its P
 
 ## Recent changes
 
+- **Changed — Native large pastes.** Adopt upstream's UTF-8 and draft-size attachment rules,
+  file numbering, and paste-as-plain-text shortcut. Retire the browser-local threshold setting.
+  [Native guide](docs/native-surface.md#large-pastes) ·
+  [PR #145](https://github.com/DF-wu/catalina-mono/pull/145)
+
 - **Added — Native dictation options.** Set the input language, transcription prompt and sampling
   temperature in Dictation settings. [Dictation guide](docs/native-surface.md#microphone-dictation) ·
   [PR #152](https://github.com/DF-wu/catalina-mono/pull/152)

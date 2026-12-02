@@ -389,6 +389,14 @@ Old-message selection and storage retention are separate settings:
 them. Replay history has its own bounded retention; an expired replay cursor replaces the visible
 window and leaves older history available for hydration.
 
+### Large pastes
+
+An ordinary paste becomes a text attachment when its UTF-8 size reaches 32 KiB or when
+pasting it inline would take the serialized draft over 65,536 characters. The composer
+numbers the filenames when a name is already in use. Use Ctrl+Shift+V (Cmd+Shift+V on
+Apple) to paste plain text inline. The old browser-local paste threshold preference
+no longer affects the composer.
+
 ### Reply token usage
 
 Select the information icon under an assistant reply to see its token counts, cache usage, time to

@@ -1,4 +1,5 @@
 import "./styles.css";
+import { ThemeSync } from "./theme-sync";
 import { CopySessionIdMenuItem } from "./components/CopySessionIdMenuItem";
 import { SkeletonRows } from "./components/ui/skeleton";
 import { DirectThreadCard, DirectThreadTitle } from "./components/DirectThreadCard";
@@ -380,7 +381,6 @@ function Workspace(props: AppProps) {
     },
     [],
   );
-  const readTurns = useRef(new Map<string, string>());
   // Metadata comes from the shared store, so a conversation found only in a sidebar page still has it.
   const selected = useStore(threadMetadata, (state) =>
     selectedId ? state.threads.get(selectedId) : undefined,
@@ -547,7 +547,6 @@ function Workspace(props: AppProps) {
               pending.current = patchPendingInputs(pending.current, event.threadId, null);
               setPendingInputs(pending.current);
             }
-            readTurns.current.delete(event.threadId);
             if (activeRef.current && selectedRef.current === event.threadId) createThread();
             return;
           case "catalog":
@@ -1045,6 +1044,7 @@ function Workspace(props: AppProps) {
     !external && !workflowsView && !reference ? (selected ?? selectedMetadata.data) : undefined;
   return (
     <MessageIdentityContext.Provider value={identities}>
+      <ThemeSync client={client} />
       <WorkingIndicatorsContext value={workingIndicators}>
         <SkillCatalogContext value={catalog?.skills ?? noSkills}>
           <FileViewerProvider threadId={selectedId}>
@@ -1125,7 +1125,7 @@ function Workspace(props: AppProps) {
                       label="Sidebar width"
                       onWidthChange={panels.getState().resizeSidebar}
                     >
-                      <aside className="sidebar flex flex-col bg-sidebar text-sidebar-foreground p-3 pt-0 min-h-0 h-full">
+                      <aside className="sidebar flex flex-col bg-(--ui-sidebar-fill) text-sidebar-foreground p-3 pt-0 min-h-0 h-full">
                         <header className="sidebar-header flex items-center gap-2 h-[var(--ui-header-height)] shrink-0 pl-[calc(var(--ui-control-compact)+var(--ui-space-unit)*3)] mb-3 [&_.brand]:leading-none">
                           <Wordmark />
                         </header>
@@ -1363,7 +1363,6 @@ function Workspace(props: AppProps) {
                                   autoFocus={active && !settings && !search.ref && !search.message}
                                   catalog={catalog}
                                   onError={setError}
-                                  readTurns={readTurns.current}
                                   draft={drafts.current.get(selectedId)}
                                   onDraft={(id, value) => drafts.current.set(id, value)}
                                   pending={pendingInputs.get(selectedId) ?? []}
