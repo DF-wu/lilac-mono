@@ -41,7 +41,7 @@ Catalina Native 已有兩個瀏覽器端操作。聽寫會將轉錄文字接到�
 
 從暫存安裝目錄載入打包後的外掛，透過 Core 的工具目錄、說明和呼叫端點驗證完整流程。測試使用受信任的 Native 請求將 WAV 轉成中文測試逐字稿，再將文字送到另一個模擬服務合成 WAV。受限請求在連線前就被拒絕。只設定 ASR 或 TTS 時，目錄和直接呼叫都只提供已設定的工具。可在專案根目錄執行 `bun run test:speech` 重跑。[整合測試](../../examples/plugins/speech/tests/integration.test.ts)
 
-另以暫時的本機 HTTP 服務串接 Flite 2.2 和 PocketSphinx 5.1.1，由外掛合成兩句英文，再轉錄剛產生的 WAV。兩句的辨識字詞皆與輸入相符。這項實測涵蓋本機引擎與打包後的外掛；正式 CapsWriter 因缺少用戶端金鑰回應 HTTP 401，正式 TTS 與中文辨識品質仍待部署驗證。管理者可用操作指南中的設定與指令，在自己的服務上重跑。[安裝、轉錄與語音回覆](../core-speech.md)
+另以暫時的本機 HTTP 服務串接 Flite 2.2 和 PocketSphinx 5.1.1，由外掛合成兩句英文，再轉錄剛產生的 WAV。兩句的辨識字詞皆與輸入相符。中文另以遠端 `qwen_asr` 實測，打包後的外掛成功轉錄兩段普通話 WAV。正式 TTS 與對話中的實際播放仍待部署驗收。[中文驗收結果](../core-speech-verification.md#本次交付的實測範圍) · [安裝、轉錄與語音回覆](../core-speech.md)
 
 [plugin]: ../../PLUGIN_AUTHORING.md
 [core-tools]: ../../PROJECT.md#level-2-core-tool-server

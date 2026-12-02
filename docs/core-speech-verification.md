@@ -39,5 +39,12 @@ bun run fork:footprint --strict
 
 - 外掛建置、型別檢查及 **28 項測試、127 個斷言**通過，包含兩份使用指南與 Native 附件驗收。另單獨重跑 Native 既有的整合測試，19 項全數通過。嚴格 fork footprint 檢查回報 0 筆未登錄、0 筆過時項目。
 - 已用本機 Flite 和 PocketSphinx 引擎，透過暫時的相容 HTTP 服務，完成兩句英文的合成與轉錄。兩句辨識的字詞均與輸入相符。另用 FFprobe 確認五種編碼的實際音檔可解碼。[研究與實測](./research/core-speech-tools.md)
-- 正式 CapsWriter 在缺少用戶端金鑰時回應 HTTP 401。正式 TTS 與中文辨識、播放品質仍待實際部署驗收。自動測試的中文逐字稿來自固定的測試回應。
+- 2026-12-03（台北時間）用版本 `2312a873` 驗證了遠端 `qwen_asr`。在暫存 Core 資料目錄安裝打包成品，以受信任的 Native 測試請求呼叫 `speech.transcribe`。外掛用 `language=zh` 上傳兩段由本機 Piper Huayan 產生的 16 kHz、單聲道、16-bit PCM WAV，未傳辨識提示。兩句都保留了預期的詞句。下表保留供應端的原始用字與標點。
+
+  | 合成錄音的參考句 | 音檔時長 | `qwen_asr` 實際回傳 |
+  | --- | --- | --- |
+  | 明天下午三點，在台北車站見面。 | 3.065 秒 | 明天下午三点在台北车站见面。 |
+  | 星期五早上九點開會。 | 2.461 秒 | 星期五早上九点开会。 |
+
+- 上述結果驗證了外掛的中文 WAV 上傳、服務認證與逐字稿回傳。真人錄音、正式 TTS 與瀏覽器播放仍待部署環境驗收。CI 繼續使用本機固定回應，執行時不需要遠端服務金鑰。
 - [PR #154](https://github.com/DF-wu/catalina-mono/pull/154) 的 Verification 段落記錄該版本的本機測試數與檢查結果。GitHub Actions 的各項工作狀態可在同一個 PR 的 Checks 頁查看。
