@@ -12,6 +12,7 @@ import {
   integrationValue,
   nativeFixtureTextResponse,
 } from "./integration-fixture";
+import { waitForStore } from "./turn-fixture";
 import type { NativeStore } from "../../../src/surface/native/store";
 import { serializeCitation } from "@stanley2058/lilac-client-protocol";
 
@@ -158,21 +159,6 @@ test.each(["prompt", "followup"] as const)(
     }
   },
 );
-
-function waitForStore(store: NativeStore, predicate: () => boolean): Promise<void> {
-  if (predicate()) return Promise.resolve();
-  return new Promise<void>((resolve) => {
-    const stop = store.subscribeChanges(() => {
-      if (!predicate()) return;
-      stop();
-      resolve();
-    });
-    if (predicate()) {
-      stop();
-      resolve();
-    }
-  });
-}
 
 function completed(store: NativeStore, inputId: string) {
   return waitForStore(

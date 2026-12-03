@@ -302,6 +302,8 @@ The plugin enables the tool on native and Discord runs, outside heartbeat sessio
 
 Level 2 is Core's Elysia tool service in `apps/core/src/tool-server`, consumed by `apps/tool-bridge/client.ts` and commonly reached by an agent through Level 1 Bash. The same Core plugin manager owns Level 1 and Level 2 registration. Built-ins are composed from `apps/core/src/plugins/builtin`; external plugins are trusted process code discovered under `${DATA_DIR}/plugins` through `packages/plugin-runtime`.
 
+The fork's optional `speech` plugin in `examples/plugins/speech` owns the `speech.transcribe` and `speech.synthesize` callables and their independent OpenAI-compatible services. Core's existing resource and attachment tools own request-scoped file materialization and delivery. Native Web owns its browser dictation and playback settings. [Core speech operator guide](docs/core-speech.md)
+
 The plugin manager retains each generation while Level 1 toolsets or Level 2 calls hold it. Reload
 publishes a new generation and retires the old one; destruction waits for its final holder to release.
 Reload does not wait for the active agent run that may have requested it.

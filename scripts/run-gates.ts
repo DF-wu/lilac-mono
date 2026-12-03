@@ -126,6 +126,7 @@ export function buildGates(
     script("format", "static", "fmt:check", 2),
     script("typecheck fork", "static", "typecheck:fork", 1),
     script("test custom-media", "tests", "test:custom-media", 5),
+    script("test speech", "tests", "test:speech", 5),
     {
       id: "test root",
       group: "static",
