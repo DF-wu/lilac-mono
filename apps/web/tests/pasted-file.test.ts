@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import {
+  MESSAGE_TEXT_LIMIT,
+  PASTED_TEXT_ATTACHMENT_BYTES,
+  attachesPastedText,
+  isPasteAsTextShortcut,
   namePastedImage,
-  PASTED_TEXT_ATTACHMENT_MIN_LENGTH,
-  PASTED_TEXT_FILENAME,
   pastedTextFile,
 } from "../src/pasted-file";
 
@@ -33,38 +35,53 @@ test("preserves named images and non-image files", () => {
   }
 });
 
-test("applies the 4096 UTF-16 code-unit cutoff for pasted text files", () => {
-  expect(PASTED_TEXT_ATTACHMENT_MIN_LENGTH).toBe(4096);
-  expect(pastedTextFile("")).toBeUndefined();
-  expect(pastedTextFile("a".repeat(4095))).toBeUndefined();
-  expect(pastedTextFile("😀".repeat(2047) + "a")).toBeUndefined();
-
-  const exactAscii = pastedTextFile("a".repeat(4096));
-  expect(exactAscii).toBeInstanceOf(File);
-  expect(exactAscii?.name).toBe(PASTED_TEXT_FILENAME);
-  expect(exactAscii?.type.split(";")[0]).toBe("text/plain");
-
-  // 2048 surrogate pairs = 4096 UTF-16 code units.
-  const exactEmoji = pastedTextFile("😀".repeat(2048));
-  expect(exactEmoji).toBeInstanceOf(File);
-  expect(exactEmoji?.name).toBe("pasted-text.txt");
-  expect(exactEmoji?.type.split(";")[0]).toBe("text/plain");
+test("attaches pasted text at 32 KiB of UTF-8", () => {
+  const short = () => 0;
+  expect(attachesPastedText("", 0, short)).toBe(false);
+  expect(attachesPastedText("x".repeat(PASTED_TEXT_ATTACHMENT_BYTES - 1), 0, short)).toBe(false);
+  expect(attachesPastedText("x".repeat(PASTED_TEXT_ATTACHMENT_BYTES), 0, short)).toBe(true);
+  // Each of these characters is 3 bytes, so the byte threshold arrives at a third of the length.
+  const wide = "語".repeat(Math.ceil(PASTED_TEXT_ATTACHMENT_BYTES / 3));
+  expect(wide.length).toBeLessThan(PASTED_TEXT_ATTACHMENT_BYTES);
+  expect(attachesPastedText(wide, 0, short)).toBe(true);
 });
 
-test("preserves exact UTF-8 bytes, Unicode, and whitespace without trimming or normalizing", async () => {
-  const prefix = "  \tLeading\r\nCafé e\u0301 日本語 🚀\rLine\n\n";
-  const suffix = "\ttrailing  \r\n";
-  const text = prefix + "x".repeat(4096) + suffix;
-  const file = pastedTextFile(text);
-  expect(file).toBeInstanceOf(File);
-  expect(file!.name).toBe("pasted-text.txt");
-  expect(file!.type.split(";")[0]).toBe("text/plain");
-  expect(await file!.text()).toBe(text);
-  expect(new Uint8Array(await file!.arrayBuffer())).toEqual(new TextEncoder().encode(text));
+test("attaches pasted text that would push the message past its limit", () => {
+  const near = MESSAGE_TEXT_LIMIT - 5;
+  expect(attachesPastedText("short", near, () => MESSAGE_TEXT_LIMIT)).toBe(false);
+  expect(attachesPastedText("short", near, () => MESSAGE_TEXT_LIMIT + 1)).toBe(true);
 });
 
-test("uses a custom cutoff and accepts zero to disable text attachments", () => {
-  expect(pastedTextFile("😀a", 4)).toBeUndefined();
-  expect(pastedTextFile("😀ab", 4)?.name).toBe("pasted-text.txt");
-  expect(pastedTextFile("a".repeat(8192), 0)).toBeUndefined();
+test("skips measuring the draft while the paste clearly fits", () => {
+  const unmeasured = () => {
+    throw new Error("measured");
+  };
+  expect(attachesPastedText("short", MESSAGE_TEXT_LIMIT - 10, unmeasured)).toBe(false);
+});
+
+test("names pasted text files without reusing a draft attachment name", async () => {
+  const first = pastedTextFile("log line", ["notes.md"]);
+  expect(first.name).toBe("pasted-text.txt");
+  expect(first.type).toStartWith("text/plain");
+  expect(await first.text()).toBe("log line");
+  expect(pastedTextFile("log", ["Pasted-Text.txt", "pasted-text-2.txt"]).name).toBe(
+    "pasted-text-3.txt",
+  );
+});
+
+test("recognizes the paste-as-text shortcut", () => {
+  const key = { key: "V", code: "KeyV", altKey: false, shiftKey: true };
+  expect(isPasteAsTextShortcut({ ...key, ctrlKey: true, metaKey: false }, false)).toBe(true);
+  expect(isPasteAsTextShortcut({ ...key, ctrlKey: false, metaKey: true }, true)).toBe(true);
+  expect(isPasteAsTextShortcut({ ...key, ctrlKey: false, metaKey: true }, false)).toBe(false);
+  expect(
+    isPasteAsTextShortcut({ ...key, shiftKey: false, ctrlKey: true, metaKey: false }, false),
+  ).toBe(false);
+  expect(
+    isPasteAsTextShortcut({ ...key, altKey: true, ctrlKey: true, metaKey: false }, false),
+  ).toBe(false);
+  // Cyrillic layouts report the typed letter on the physical V key.
+  expect(isPasteAsTextShortcut({ ...key, key: "М", ctrlKey: true, metaKey: false }, false)).toBe(
+    true,
+  );
 });

@@ -90,8 +90,22 @@ const DEFAULT_SNIPPET_CHARS = 300;
 const TERMINAL_RUN_STATES = new Set<WorkflowRun["state"]>(["succeeded", "failed", "cancelled"]);
 const WORKFLOW_RUN_PREFIX = "wfrun:";
 
-export const orchestrateActions = ["read", "send", "interrupt", "list", "search"] as const;
+export const orchestrateActions = [
+  "read",
+  "send",
+  "interrupt",
+  "create",
+  "list",
+  "search",
+] as const;
 export type OrchestrateAction = (typeof orchestrateActions)[number];
+const CONTROL_ACTIONS = [
+  "read",
+  "send",
+  "interrupt",
+  "list",
+  "search",
+] as const satisfies readonly OrchestrateAction[];
 const READ_ONLY_ACTIONS = [
   "read",
   "list",
@@ -111,7 +125,7 @@ function createOrchestrateInputSchema(
       .max(256)
       .optional()
       .describe(
-        "read, send, interrupt: a subagent run id (wfrun:subagent:…), a workflow run id (wfrun:…), or a thread id.",
+        "read, send, interrupt: a subagent run id (subagent_delegate's workflowRunId, wfrun:subagent:…), a workflow run id (wfrun:…), or a thread id.",
       ),
     client: z
       .enum(DIRECTORY_CLIENTS)
@@ -188,7 +202,21 @@ function createOrchestrateInputSchema(
       .min(0)
       .optional()
       .describe("read with itemId: where to start, usually the item's nextTextOffset."),
-    message: z.string().min(1).max(65_536).optional().describe("send: the message to deliver."),
+    message: z
+      .string()
+      .min(1)
+      .max(65_536)
+      .optional()
+      .describe("send: the message to deliver. create: the new thread's first message."),
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe(
+        "create: the new thread's title. Without one, Lilac titles the thread only if its first message starts a run.",
+      ),
     mode: z
       .enum(["auto", "queue", "steer"])
       .optional()
@@ -219,7 +247,9 @@ function createOrchestrateInputSchema(
       .min(1)
       .max(128)
       .optional()
-      .describe("send: idempotency key. Retrying with the same key does not send twice."),
+      .describe(
+        "send, create: idempotency key. Retrying with the same key does not send or create twice.",
+      ),
     runId: z
       .string()
       .min(1)
@@ -236,8 +266,8 @@ type TargetInput = OrchestrateInput & { readonly id: string };
 export function formatOrchestrateToolArgs(input: unknown): string {
   const decoded = createOrchestrateInputSchema(orchestrateActions).safeParse(input);
   if (!decoded.success) return "orchestrate";
-  const { action, id, query, scope } = decoded.data;
-  return [action, id ?? query ?? scope].filter(Boolean).join(" ");
+  const { action, id, query, title, scope } = decoded.data;
+  return [action, id ?? query ?? title ?? scope].filter(Boolean).join(" ");
 }
 
 type DelegateHandler = (
@@ -373,8 +403,14 @@ function directoryFailure(error: Error): OrchestrateOperationFailed {
 
 export function createOrchestrateTool(options: OrchestrateToolOptions) {
   const requestContext = options.requestContext;
+  // Only a native primary run acts for a native user who can own a new thread.
+  const canCreate =
+    options.canControl &&
+    options.runProfile === "primary" &&
+    requestContext.requestClient === "native";
+  const controlActions = canCreate ? orchestrateActions : CONTROL_ACTIONS;
   const actions: readonly [OrchestrateAction, ...OrchestrateAction[]] = options.canControl
-    ? orchestrateActions
+    ? controlActions
     : READ_ONLY_ACTIONS;
   const inputSchema = createOrchestrateInputSchema(actions);
   const now = options.now ?? Date.now;
@@ -1051,6 +1087,63 @@ export function createOrchestrateTool(options: OrchestrateToolOptions) {
     });
   }
 
+  async function createThread(input: OrchestrateInput) {
+    switch (true) {
+      case input.id !== undefined:
+        return invalid("create does not take an id");
+      case !input.message:
+        return invalid("create requires message");
+      case input.client === "discord":
+        return invalid("create starts native threads only");
+      case changesModelSettings(input):
+        return invalid("model, reasoning, and options apply only to send to a subagent");
+      case input.itemId !== undefined || input.textOffset !== undefined:
+        return invalid("itemId and textOffset apply only to read");
+      case !canCreate:
+        return denied("Only a native primary run can start a thread");
+    }
+    return Result.gen(async function* () {
+      const access = await threadAccess("native");
+      const create = access?.port.create?.bind(access.port);
+      if (!access || !create) return unavailable("This run cannot start native threads");
+      const created = yield* Result.await(
+        create(access.caller, {
+          ...(input.title ? { title: input.title } : {}),
+          ...(input.commandId ? { commandId: input.commandId } : {}),
+        }).then((value) =>
+          value.mapError((error) => new OrchestrateDenied({ message: error.message })),
+        ),
+      );
+      // Send keys are scoped to the user, so the new thread's id keeps this key from colliding
+      // with the same key used to create a thread from another source thread.
+      const sent = yield* Result.await(
+        access.port
+          .send(access.caller, created.threadId, {
+            text: input.message!,
+            mode: input.mode ?? "auto",
+            ...(input.commandId
+              ? { commandId: `create:${created.threadId}:${input.commandId}` }
+              : {}),
+          })
+          .then((value) =>
+            value.mapError(
+              (error) =>
+                new OrchestrateOperationFailed({
+                  message: `Started thread ${created.threadId}, but its first message failed: ${error.message}. Send the message to that id.`,
+                }),
+            ),
+          ),
+      );
+      return Result.ok({
+        kind: "thread" as const,
+        id: created.threadId,
+        client: "native" as const,
+        title: created.title,
+        ...sent,
+      });
+    });
+  }
+
   async function interruptRun(run: WorkflowRun) {
     return Result.gen(async function* () {
       if (run.completionTarget.kind === "live_parent") yield* authorizeSubagentControl(run);
@@ -1327,6 +1420,7 @@ export function createOrchestrateTool(options: OrchestrateToolOptions) {
     if (input.action === "search") return await search(input);
     if (input.action === "list")
       return input.scope === "user" ? await listUser(input) : listConversation(input);
+    if (input.action === "create") return await createThread(input);
     const id = input.id;
     if (!id) return invalid(`${input.action} requires id`);
     return await executeOnTarget({ ...input, id }, toolCallId);
@@ -1345,6 +1439,8 @@ export function createOrchestrateTool(options: OrchestrateToolOptions) {
         return invalid("model, reasoning, and options apply only to send to a subagent");
       case input.itemId !== undefined && input.action !== "read":
         return invalid("itemId and textOffset apply only to read");
+      case input.title !== undefined:
+        return invalid("title applies only to create");
       case input.client !== undefined && (isRun || input.action !== "read"):
         return invalid("client applies to reading a thread id, list, and search");
       case input.action === "send" && isRun && !input.id.startsWith(SUBAGENT_RUN_ID_PREFIX):
@@ -1367,6 +1463,7 @@ export function createOrchestrateTool(options: OrchestrateToolOptions) {
           return await sendSubagent(run, input, toolCallId);
         case "interrupt":
           return await interruptRun(run);
+        case "create":
         case "list":
         case "search":
           return invalid(`${input.action} does not take an id`);
@@ -1377,14 +1474,16 @@ export function createOrchestrateTool(options: OrchestrateToolOptions) {
   return tool({
     description: [
       "Find, read, message, or stop your subagents, workflow runs, and other threads.",
-      "Pass the id from a subagent_delegate result (workflowRunId), a workflow run id, or a thread id.",
-      "- list: ids to act on. By default, the subagents in this conversation, with controllable marking the ones you may message or stop. scope user lists the user's threads, subagents, or workflows.",
-      "- search: threads whose summaries or messages match query, with each thread's id and client.",
-      "- read: progress and history. Use view activity to see tool calls and their output. Results never change the target. Pass a search result's client with its thread id. A truncated item has nextTextOffset; read the rest with itemId and textOffset.",
-      "- send: deliver a message. A running target receives it as steering. A subagent that is not running gets a follow-up run in the same conversation, which reports back as a subagent_result like a deferred delegation. send returns once the message is accepted; it does not wait for a reply.",
-      "- send with model, reasoning, or options: the subagent's next run uses them. The message waits for any current run instead of steering it.",
+      "- list: ids to act on, by default this conversation's subagents; controllable marks the ones you may message or stop.",
+      "- search: matching threads, each with an id and client. Pass both to read it.",
+      "- read: a target's history. Reading never changes the target.",
+      "- send: returns once the message is accepted, without waiting for a reply. A running target is steered; an idle subagent gets a follow-up run that reports back as a subagent_result. With model, reasoning, or options, the message waits for the subagent's current run. A native thread may only post the message (disposition posted), as the deployment decides.",
       "- interrupt: stop the target's current run.",
-      "Workflow runs accept read and interrupt only. To start a new subagent, use subagent_delegate.",
+      ...(canCreate
+        ? ["- create: start a native thread, send message as its first message, and return its id."]
+        : []),
+      "Workflow runs accept read and interrupt only. To start a subagent, use subagent_delegate.",
+      "Discord reads return posted channel messages. Use a channel id, <#channelId>, or configured alias. Native runs with a linked Discord account can pass client discord for read, list, and search. Subagents of Discord runs can read Discord channels.",
       ...(options.canControl
         ? []
         : ["This run can find and read targets but not message or stop them."]),

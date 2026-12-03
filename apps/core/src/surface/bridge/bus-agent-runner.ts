@@ -7,6 +7,7 @@ import { planJobEventBoundary } from "../../jobs/job-events";
 import type { JobService } from "../../jobs/job-service";
 import type { QuestionService } from "../../question/question-service";
 import { QuestionContinuation } from "../../question/question-continuation";
+import { createRunSpeedTracker } from "./bus-agent-runner/run-speed";
 import { createRunWaitTracker } from "./bus-agent-runner/run-wait";
 import { buildGeneratedMessage, generatedMessageMetadata } from "@stanley2058/lilac-agent";
 import { customCommandUserContent } from "./bus-agent-runner/generated-command-content";
@@ -3910,13 +3911,13 @@ export async function startBusAgentRunner(params: {
     const runStats: {
       totalUsage?: LanguageModelUsage;
       finalMessages?: ModelMessage[];
-      firstTextDeltaAt?: number;
       lastTurnFinishReason?: FinishReason;
-      lastTurnEndAt?: number;
     } = {};
+    const runSpeed = createRunSpeedTracker();
     const nativeUsage = nativeOutput
       ? createNativeTurnUsage(next.recovery !== undefined)
       : undefined;
+    let nativeFirstTextAt: number | undefined;
     let nativeRunEndedAt: number | undefined;
     let completedCompactionCount = 0;
     const streamWarnings: CallWarning[] = [];
@@ -4018,7 +4019,7 @@ export async function startBusAgentRunner(params: {
           state,
           startedAt: runStartedAt,
           endedAt: nativeRunEndedAt,
-          firstTextAt: runStats.firstTextDeltaAt,
+          firstTextAt: nativeFirstTextAt,
         }),
       );
       const failure = result.match({ ok: () => null, err: (error) => error });
@@ -6080,6 +6081,7 @@ export async function startBusAgentRunner(params: {
 
             if (event.type === "turn_start") {
               runWait.resume();
+              runSpeed.resume();
               turnHasSkipReplyCall = false;
               skippedReply = undefined;
               nativeStep += 1;
@@ -6088,6 +6090,16 @@ export async function startBusAgentRunner(params: {
               attemptStartPartialText = stablePartialText;
               currentTurnToolCallIds.clear();
             }
+
+            if (event.type === "model_request_sent") runSpeed.requestSent();
+            if (
+              event.type === "message_update" ||
+              ((event.type === "message_start" || event.type === "message_end") &&
+                event.message.role === "assistant")
+            )
+              runSpeed.modelOutput();
+            if (event.type === "tool_execution_start") runSpeed.toolStarted(event.toolCallId);
+            if (event.type === "tool_execution_end") runSpeed.toolEnded(event.toolCallId);
 
             if (event.type === "messages_reset") {
               removePendingSilentTurn();
@@ -6151,7 +6163,7 @@ export async function startBusAgentRunner(params: {
               turnEndCount++;
               telemetryTurns += 1;
               runStats.lastTurnFinishReason = event.finishReason;
-              runStats.lastTurnEndAt = Date.now();
+              runSpeed.turnEnded();
 
               const roundEstimatedCostUsd = estimateUsageCostUsd(event.usage);
               if (roundEstimatedCostUsd !== undefined) {
@@ -6296,7 +6308,7 @@ export async function startBusAgentRunner(params: {
               event.type === "message_update" &&
               event.assistantMessageEvent.type === "text_delta"
             ) {
-              runStats.firstTextDeltaAt ??= Date.now();
+              if (nativeUsage) nativeFirstTextAt ??= Date.now();
               const phase =
                 openAIMessagePhase(event.assistantMessageEvent.raw.providerMetadata) ??
                 assistantTextPhaseByPartId.get(event.assistantMessageEvent.id);
@@ -6869,6 +6881,7 @@ export async function startBusAgentRunner(params: {
               if (decision.append.length > 0 || decision.forceNextTurn) {
                 await waitForRunAtHost(agent.continue());
               } else if (liveParentSession.snapshot().hasPendingCompletions) {
+                runSpeed.enterIdleWait();
                 await waitForRunAtHost(
                   waitForDeferredWake(deferredWaitState.signalVersion, continuationWaitVersion),
                 );
@@ -6894,6 +6907,7 @@ export async function startBusAgentRunner(params: {
             }
             if (questions.some((question) => question.state === "pending")) {
               runWait.enterIdleWait();
+              runSpeed.enterIdleWait();
               runIdleWatchdog?.pause();
               if (liveParentSession && deferredWaitState?.hasOutstandingRuns) {
                 await waitForDeferredWake(deferredWaitState.signalVersion, continuationWaitVersion);
@@ -6906,6 +6920,7 @@ export async function startBusAgentRunner(params: {
             }
             if (params.jobs?.hasActiveAwait(next.requestId)) {
               runWait.enterIdleWait();
+              runSpeed.enterIdleWait();
               runIdleWatchdog?.pause();
               await waitForDeferredWake(
                 deferredWaitState?.signalVersion ?? 0,
@@ -6929,6 +6944,7 @@ export async function startBusAgentRunner(params: {
             }
 
             runWait.enterIdleWait();
+            runSpeed.enterIdleWait();
             await waitForRunAtHost(
               waitForDeferredWake(deferredWaitState.signalVersion, continuationWaitVersion),
             );
@@ -6940,6 +6956,7 @@ export async function startBusAgentRunner(params: {
           // here on misses this run instead of starting a model call whose answer nobody reads.
           if (state.activeRun) state.activeRun.acceptsInput = false;
           runWait.resume();
+          runSpeed.resume();
           runIdleWatchdog?.stop();
           if (nativeUsage) nativeRunEndedAt = Date.now();
 
@@ -7259,18 +7276,9 @@ export async function startBusAgentRunner(params: {
           }
 
           // Build stats in the js-llmcord-ish one-liner format.
-          const endAt = runStats.lastTurnEndAt ?? Date.now();
-          const ttftMs = runStats.firstTextDeltaAt
-            ? runStats.firstTextDeltaAt - runStartedAt
-            : null;
-          const outputTokens = runStats.totalUsage?.outputTokens;
-          const rawTps =
-            typeof outputTokens === "number" &&
-            runStats.lastTurnFinishReason === "stop" &&
-            endAt > runStartedAt
-              ? outputTokens / ((endAt - runStartedAt) / 1000)
-              : null;
-          const tps = rawTps !== null && Number.isFinite(rawTps) ? rawTps : null;
+          const speed = runSpeed.measure(runStats.totalUsage?.outputTokens);
+          const ttftMs = speed.ttftMs;
+          const tps = runStats.lastTurnFinishReason === "stop" ? speed.tokensPerSecond : null;
 
           const responseMessages = runStats.finalMessages
             ? runStats.finalMessages.slice(responseStartIndex)

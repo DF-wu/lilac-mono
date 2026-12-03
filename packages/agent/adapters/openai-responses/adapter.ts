@@ -550,6 +550,7 @@ class OpenAIResponsesExecution implements AgentExecution {
         sentItemCount: optimized.value.input.length,
       },
     );
+    this.context.host.publish({ type: "model_request_sent" });
     return this.socket!.send(optimized.value);
   }
   private async continuationRequest(
@@ -1125,6 +1126,7 @@ class OpenAIResponsesExecution implements AgentExecution {
         sentItemCount: encoded.value.length,
       },
     );
+    this.context.host.publish({ type: "model_request_sent" });
     return this.socket!.send({
       ...parent.request,
       previous_response_id: parent.id,

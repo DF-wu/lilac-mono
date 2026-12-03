@@ -2,44 +2,6 @@ import { expect, test } from "bun:test";
 import { createPreferences } from "../src/preferences";
 import type { SpeechConfig } from "../src/speech";
 
-test("paste threshold persists per account and installation and rejects invalid values", () => {
-  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  const values = new Map<string, string>();
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    value: {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value),
-    },
-  });
-  try {
-    const scope = { installationId: "one", principalId: "owner" };
-    const store = createPreferences(scope);
-    expect(store.getState().pasteThreshold).toBe(4096);
-    expect(store.getState().setPasteThreshold("12")).toBe(true);
-    expect(store.getState().pasteThreshold).toBe(12);
-    expect(createPreferences(scope).getState().pasteThreshold).toBe(12);
-    expect(createPreferences({ ...scope, principalId: "other" }).getState().pasteThreshold).toBe(
-      4096,
-    );
-    expect(createPreferences({ ...scope, installationId: "other" }).getState().pasteThreshold).toBe(
-      4096,
-    );
-    for (const invalid of ["", " ", "bad", "-1", "1.5", "1e2", "9007199254740992"]) {
-      expect(store.getState().setPasteThreshold(invalid)).toBe(false);
-      expect(store.getState().pasteThreshold).toBe(12);
-      expect(createPreferences(scope).getState().pasteThreshold).toBe(12);
-    }
-    expect(store.getState().setPasteThreshold("0")).toBe(true);
-    expect(createPreferences(scope).getState().pasteThreshold).toBe(0);
-    for (const key of values.keys()) values.set(key, "corrupt");
-    expect(createPreferences(scope).getState().pasteThreshold).toBe(4096);
-  } finally {
-    if (original) Object.defineProperty(globalThis, "localStorage", original);
-    else Reflect.deleteProperty(globalThis, "localStorage");
-  }
-});
-
 test("animation preferences persist on this device and remain scoped to account and installation", () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   const values = new Map<string, string>();

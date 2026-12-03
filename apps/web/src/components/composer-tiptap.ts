@@ -1,18 +1,12 @@
 import { closeHistory } from "@tiptap/pm/history";
 import { Extension, Node, getSchema, type Editor, type JSONContent } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
+import CodeBlock from "@tiptap/extension-code-block";
 import Placeholder from "@tiptap/extension-placeholder";
 import Heading from "@tiptap/extension-heading";
 import Paragraph from "@tiptap/extension-paragraph";
 import { Fragment, Slice, type Node as DocumentNode, type Schema } from "@tiptap/pm/model";
-import {
-  AllSelection,
-  EditorState,
-  NodeSelection,
-  Selection,
-  TextSelection,
-  Plugin,
-} from "@tiptap/pm/state";
+import { EditorState, TextSelection, Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import {
   parseReferenceHref,
@@ -35,7 +29,6 @@ import {
   type ComposerNode,
 } from "./composer-markdown";
 import type { Attachment } from "../types";
-import { DRAFT_TEXT_LIMIT } from "../cache";
 import { skillMentionPattern } from "./skill-mentions";
 import { isWorkflowRunId, splitWorkflowRunIds } from "../workflow-run-id";
 
@@ -95,14 +88,6 @@ export const workflowRunNode = Node.create({
     HTMLAttributes.runId,
   ],
 });
-function composerCitationsFit(doc: DocumentNode, draft?: string): boolean {
-  let containsCitation = false;
-  doc.descendants((node) => {
-    if (node.type.name === "composer_citation") containsCitation = true;
-  });
-  return !containsCitation || citationInputFits(draft ?? writeComposerDocument(doc));
-}
-
 export const citationNode = Node.create({
   name: "composer_citation",
   group: "inline",
@@ -118,8 +103,14 @@ export const citationNode = Node.create({
   ],
   addProseMirrorPlugins: () => [
     new Plugin({
-      filterTransaction: (transaction) =>
-        !transaction.docChanged || composerCitationsFit(transaction.doc),
+      filterTransaction: (transaction) => {
+        if (!transaction.docChanged) return true;
+        let containsCitation = false;
+        transaction.doc.descendants((node) => {
+          if (node.type.name === "composer_citation") containsCitation = true;
+        });
+        return !containsCitation || citationInputFits(writeComposerDocument(transaction.doc));
+      },
     }),
   ],
 });
@@ -174,6 +165,18 @@ function positionInCode(state: EditorState, position: number) {
     resolved.marks().some(isCode) ||
     (state.storedMarks?.some(isCode) ?? false)
   );
+}
+
+/** Code blocks keep pasted text verbatim; parsing it as Markdown would let its fences end the block. */
+function codeBlockPaste(state: EditorState, text: string) {
+  if (!state.selection.$from.parent.type.spec.code) return;
+  return state.tr.insertText(text.replace(/\r\n?/g, "\n"));
+}
+export function insertCodeBlockText(view: EditorView, text: string): boolean {
+  const transaction = codeBlockPaste(view.state, text);
+  if (!transaction) return false;
+  view.dispatch(transaction.scrollIntoView());
+  return true;
 }
 
 /** A chip cannot sit inside code, and placing one there would split the surrounding code apart. */
@@ -269,6 +272,7 @@ const indentation = Extension.create({
       "Shift-Tab": () => indent(-1),
       "Shift-Enter": () =>
         this.editor.commands.first(({ commands }) => [
+          () => openCodeFence(this.editor),
           () => commands.newlineInCode(),
           () => commands.splitListItem("listItem"),
           () => commands.splitBlock(),
@@ -276,6 +280,28 @@ const indentation = Extension.create({
     };
   },
 });
+
+/** Enter sends, so Shift+Enter after a fence line opens the code block that Enter opens elsewhere. */
+function openCodeFence(editor: Editor): boolean {
+  const { state } = editor;
+  const { $from, empty } = state.selection;
+  if (!empty || $from.parent.type.name !== "paragraph") return false;
+  const line = $from.parent.textContent;
+  // Chips and line breaks add size without text; converting would delete them.
+  if ($from.parentOffset !== line.length || $from.parent.content.size !== line.length) return false;
+  const match = /^```([^\s`]*)$/.exec(line);
+  if (!match) return false;
+  const codeBlock = state.schema.nodes.codeBlock!;
+  const start = $from.start();
+  const transaction = state.tr.delete(start, $from.pos);
+  transaction.setBlockType(start, start, codeBlock, {
+    indent: $from.parent.attrs.indent,
+    language: match[1] || null,
+  });
+  if (transaction.doc.resolve(start).parent.type !== codeBlock) return false;
+  editor.view.dispatch(transaction.scrollIntoView());
+  return true;
+}
 
 const horizontalRule = Node.create({
   name: "horizontalRule",
@@ -287,7 +313,7 @@ const horizontalRule = Node.create({
 // Mod-Alt-0..6 belong to the thread shortcuts; the editor would otherwise consume them first.
 const noShortcuts = { addKeyboardShortcuts: () => ({}) };
 
-export const composerExtensions = [
+const baseExtensions = [
   StarterKit.configure({
     link: false,
     underline: false,
@@ -295,12 +321,19 @@ export const composerExtensions = [
     trailingNode: false,
     heading: false,
     paragraph: false,
+    codeBlock: false,
   }),
   Paragraph.extend(noShortcuts),
   Heading.extend(noShortcuts).configure({ levels: [1, 2, 3, 4, 5, 6] }),
   indentation,
   horizontalRule,
 ];
+/** Lets the editor register the code block with its node view. */
+export function composerExtensionsWith(codeBlock: typeof CodeBlock) {
+  return [...baseExtensions, codeBlock];
+}
+export const composerCodeBlock = CodeBlock;
+export const composerExtensions = composerExtensionsWith(composerCodeBlock);
 export const composerSchema = getSchema([
   ...composerExtensions,
   attachmentNode,
@@ -576,83 +609,6 @@ export function editorSkillIds(doc: DocumentNode): string[] {
   });
   return [...ids];
 }
-function selectOriginalDraft(doc: DocumentNode, withAttachment: DocumentNode) {
-  const start = Selection.findFrom(doc.resolve(0), 1, true);
-  const end = Selection.findFrom(doc.resolve(doc.content.size), -1, true);
-  if (start && end) {
-    const text = TextSelection.create(withAttachment, start.from, end.to);
-    if (text.content().content.eq(doc.content)) return text;
-  }
-  const block = Selection.atStart(doc);
-  if (block instanceof NodeSelection && block.content().content.eq(doc.content))
-    return NodeSelection.create(withAttachment, block.from);
-}
-
-function pastedAttachmentTransaction(editor: Editor, chip: JSONContent) {
-  const { doc, selection: currentSelection, tr, schema } = editor.state;
-  const blankDraft = doc.childCount === 1 && doc.firstChild?.eq(schema.nodes.paragraph!.create());
-  const selection =
-    currentSelection instanceof AllSelection && blankDraft
-      ? TextSelection.create(doc, 1)
-      : currentSelection;
-  const node = schema.nodeFromJSON(chip);
-  const { $to, to } = selection;
-  const index = $to.index();
-  if (
-    selection instanceof TextSelection &&
-    $to.parent.inlineContent &&
-    $to.parent.canReplaceWith(index, index, node.type)
-  ) {
-    const previous = doc.textBetween(Math.max(0, to - 1), to, "", "x");
-    const space = schema.text(" ");
-    tr.insert(to, [...(/\S/.test(previous) ? [space] : []), node, space]);
-  } else {
-    // Text-only blocks and block selections need a separate paragraph for the inline chip.
-    tr.insert(doc.content.size, schema.nodes.paragraph!.create(null, node));
-  }
-  if (selection instanceof TextSelection) {
-    tr.setSelection(TextSelection.create(tr.doc, selection.anchor, selection.head));
-  }
-  if (selection instanceof AllSelection) {
-    const original = selectOriginalDraft(doc, tr.doc);
-    if (!original) return undefined;
-    tr.setSelection(original);
-  }
-  return tr;
-}
-
-function attachmentChip(key: string, name: string) {
-  return { type: "composer_attachment", attrs: { attachmentKey: key, name } };
-}
-
-export function pasteEditorAttachment(
-  editor: Editor,
-  file: File,
-  attach: () => Attachment | undefined,
-  remove: (key: string) => void,
-): boolean {
-  // Local attachments and uploads use UUID keys, which also count toward the draft limit.
-  const candidate = pastedAttachmentTransaction(
-    editor,
-    attachmentChip(crypto.randomUUID(), file.name),
-  );
-  if (!candidate) return false;
-  const draft = writeComposerDocument(candidate.doc);
-  if (draft.length > DRAFT_TEXT_LIMIT || !composerCitationsFit(candidate.doc, draft)) return false;
-  const attachment = attach();
-  if (!attachment) return false;
-  const transaction = pastedAttachmentTransaction(
-    editor,
-    attachmentChip(attachment.key, (attachment.file ?? attachment.reference).name),
-  );
-  if (transaction && writeComposerDocument(transaction.doc).length <= DRAFT_TEXT_LIMIT) {
-    editor.view.dispatch(transaction);
-    if (editorAttachmentKeys(editor.state.doc).has(attachment.key)) return true;
-  }
-  remove(attachment.key);
-  return false;
-}
-
 export function insertEditorAttachment(
   editor: Editor,
   attachment: Pick<Attachment, "key"> &
@@ -661,14 +617,45 @@ export function insertEditorAttachment(
       | { file?: never; reference: Pick<NonNullable<Attachment["reference"]>, "name"> }
     ),
 ) {
-  const chip = attachmentChip(attachment.key, (attachment.file ?? attachment.reference).name);
   const { from } = editor.state.selection;
   const previous = editor.state.doc.textBetween(Math.max(0, from - 1), from, "", "x");
   editor.commands.insertContent([
     ...(/\S/.test(previous) ? [{ type: "text", text: " " }] : []),
-    chip,
+    {
+      type: "composer_attachment",
+      attrs: {
+        attachmentKey: attachment.key,
+        name: (attachment.file ?? attachment.reference).name,
+      },
+    },
     { type: "text", text: " " },
   ]);
+}
+export function insertNewEditorAttachments(
+  editor: Editor,
+  attachments: readonly Attachment[],
+  seen: ReadonlySet<string>,
+): Attachment[] {
+  const references = editorAttachmentKeys(editor.state.doc);
+  const rejected: Attachment[] = [];
+  for (const attachment of attachments) {
+    if (seen.has(attachment.key) || references.has(attachment.key)) continue;
+    insertEditorAttachment(editor, attachment);
+    // The citation filter drops a chip that would push the draft past the citation input limit.
+    if (!editorAttachmentKeys(editor.state.doc).has(attachment.key)) rejected.push(attachment);
+  }
+  return rejected;
+}
+export function plainTextPasteSlice(text: string, schema: Schema) {
+  return Slice.maxOpen(readComposerDocument(text, schema).content);
+}
+/** Serialized draft length after pasting `text` inline over the current selection. */
+export function inlinePasteLength(editor: Editor, text: string): number {
+  const { state } = editor;
+  const transaction =
+    codeBlockPaste(state, text) ??
+    state.tr.replaceSelection(plainTextPasteSlice(text, state.schema));
+  return writeComposerDocument(transaction.doc).length;
 }
 export function captureEditorPaste(editor: Editor) {
   let range: { from: number; to: number } | undefined = {

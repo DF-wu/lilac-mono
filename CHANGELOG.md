@@ -11,6 +11,11 @@ When a PR is available, replace the temporary source-commit reference with its P
 
 ## Recent changes
 
+- **Changed — Native large pastes.** Adopt upstream's UTF-8 and draft-size attachment rules,
+  file numbering, and paste-as-plain-text shortcut. Retire the browser-local threshold setting.
+  [Native guide](docs/native-surface.md#large-pastes) ·
+  [PR #145](https://github.com/DF-wu/catalina-mono/pull/145)
+
 - **Added — Core speech tools.** Trusted requests can transcribe a local audio file or synthesize
   a reply with independently configured OpenAI-compatible services. The speech CI gate exercises Native
   attachment delivery and checks the examples in both user guides. [User guide](docs/core-speech.md) ·

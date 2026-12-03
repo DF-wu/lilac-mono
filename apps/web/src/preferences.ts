@@ -2,18 +2,11 @@ import { Result } from "better-result";
 import { createStore } from "zustand/vanilla";
 import type { CacheScope } from "@stanley2058/lilac-client";
 import { validateDictationEndpoint, type DictationOptions } from "./dictation";
-import { PASTED_TEXT_ATTACHMENT_MIN_LENGTH } from "./pasted-file";
 import { speechDefaults, speechFormats, validateSpeechEndpoint, type SpeechConfig } from "./speech";
 
 export type AnimationSpeed = "off" | "fast" | "slow";
 
 type SpeechOptions = Omit<SpeechConfig, "endpoint" | "token">;
-
-function parsePasteThreshold(value: string): number | undefined {
-  if (!/^\d+$/.test(value)) return undefined;
-  const threshold = Number(value);
-  return Number.isSafeInteger(threshold) ? threshold : undefined;
-}
 
 export function createPreferences(scope: Pick<CacheScope, "installationId" | "principalId">) {
   const scopeKey = JSON.stringify([scope.installationId, scope.principalId]);
@@ -26,7 +19,6 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
     err: (): AnimationSpeed => "fast",
   });
   const asrKey = `lilac-dictation-v1:${scopeKey}`;
-  const pasteKey = `lilac-paste-threshold-v1:${scopeKey}`;
   const speechKey = `lilac-speech-v1:${scopeKey}`;
   const tokenUsageKey = `lilac-show-token-usage-v1:${scopeKey}`;
   const read = (key: string, fallback: string) =>
@@ -54,8 +46,6 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
   return createStore<{
     animation: AnimationSpeed;
     setAnimation: (animation: AnimationSpeed) => void;
-    pasteThreshold: number;
-    setPasteThreshold: (value: string) => boolean;
     showTokenUsage: boolean;
     setShowTokenUsage: (visible: boolean) => void;
     asrEndpoint: string;
@@ -72,15 +62,6 @@ export function createPreferences(scope: Pick<CacheScope, "installationId" | "pr
     setSpeechOptions: (patch: Partial<SpeechOptions>) => void;
   }>((set, get) => ({
     animation,
-    pasteThreshold: parsePasteThreshold(read(pasteKey, "")) ?? PASTED_TEXT_ATTACHMENT_MIN_LENGTH,
-    setPasteThreshold(value) {
-      const threshold = parsePasteThreshold(value);
-      if (threshold === undefined) return false;
-      if (threshold === get().pasteThreshold) return true;
-      set({ pasteThreshold: threshold });
-      save(pasteKey, String(threshold));
-      return true;
-    },
     showTokenUsage: read(tokenUsageKey, "true") !== "false",
     setShowTokenUsage(value) {
       set({ showTokenUsage: value });

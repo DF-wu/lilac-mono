@@ -1,29 +1,22 @@
-import {
-  CITATION_INPUT_LIMIT,
-  citationInputFits,
-  expandAssistantCitations,
-  referencedConversations,
-  serializeCitation,
-} from "@stanley2058/lilac-client-protocol";
+import { referencedConversations } from "@stanley2058/lilac-client-protocol";
 import { expect, it } from "bun:test";
 import { Editor } from "@tiptap/core";
 import { history, undo } from "@tiptap/pm/history";
-import { AllSelection, NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { AllSelection, NodeSelection } from "@tiptap/pm/state";
 import type { Node as DocumentNode } from "@tiptap/pm/model";
 import { messageClipboard } from "../src/message-clipboard";
 import {
   attachmentNode,
   captureEditorPaste,
   citationNode,
+  inlinePasteLength,
   completeEditor,
   composerCompletionPrefix,
   composerExtensions,
   composerText,
   markEditorSkills,
   editorSkillIds,
-  editorAttachmentKeys,
   insertEditorAttachment,
-  pasteEditorAttachment,
   readComposerDocument,
   referenceNode,
   replaceEditorDocument,
@@ -560,256 +553,16 @@ it("seeds remounted skills and preserves a hidden regular draft behind the reply
   editor.destroy();
 });
 
-function pasteTextAttachment(editor: Editor, key: string, file: File) {
-  expect(
-    pasteEditorAttachment(
-      editor,
-      file,
-      () => ({ key, file, state: "ready", progress: 0, reservation: Promise.resolve(undefined) }),
-      () => {
-        throw new Error("Unexpected rollback");
-      },
-    ),
-  ).toBe(true);
-}
-
-it("preserves existing draft text and non-collapsed selection when inserting a pasted-text.txt attachment", () => {
-  const collapsed = headlessEditor("Please inspect:");
-  collapsed.commands.setTextSelection(collapsed.state.doc.content.size - 1);
-  pasteTextAttachment(
-    collapsed,
-    "pasted-collapsed",
-    new File(["a".repeat(4096)], "pasted-text.txt", { type: "text/plain" }),
-  );
-  expect(draft(collapsed)).toBe("Please inspect: [pasted-text.txt](attachment:pasted-collapsed) ");
-  expect(sent(collapsed)).toBe("Please inspect: pasted-text.txt ");
-  collapsed.destroy();
-
-  const ranged = headlessEditor("Before selected after");
-  const from = textPosition(ranged, "selected");
-  const to = from + "selected".length;
-  ranged.commands.setTextSelection({ from, to });
-  pasteTextAttachment(
-    ranged,
-    "pasted-ranged",
-    new File(["b".repeat(4096)], "pasted-text.txt", { type: "text/plain" }),
-  );
-  expect(draft(ranged)).toBe("Before selected [pasted-text.txt](attachment:pasted-ranged)  after");
-  expect(sent(ranged)).toBe("Before selected pasted-text.txt  after");
-  expect(ranged.state.selection.from).toBe(from);
-  expect(ranged.state.selection.to).toBe(to);
-  expect(ranged.state.doc.textBetween(ranged.state.selection.from, ranged.state.selection.to)).toBe(
-    "selected",
-  );
-  ranged.destroy();
-
-  const selectAll = headlessEditor("Keep all draft text");
-  selectAll.view.dispatch(selectAll.state.tr.setSelection(new AllSelection(selectAll.state.doc)));
-  pasteTextAttachment(
-    selectAll,
-    "pasted-all",
-    new File(["c".repeat(4096)], "pasted-text.txt", { type: "text/plain" }),
-  );
-  expect(editorAttachmentKeys(selectAll.state.selection.content().content).size).toBe(0);
-  expect(
-    selectAll.state.doc.textBetween(selectAll.state.selection.from, selectAll.state.selection.to),
-  ).toBe("Keep all draft text");
-  selectAll.destroy();
-});
-
-it("pastes an oversized attachment once after Select All in a blank draft, like a caret paste", () => {
-  const caret = headlessEditor();
-  const selected = headlessEditor();
-  caret.commands.setTextSelection(1);
-  selected.view.dispatch(selected.state.tr.setSelection(new AllSelection(selected.state.doc)));
-  const file = new File(["x".repeat(65_636)], "pasted-text.txt");
-
-  pasteTextAttachment(caret, "paste", file);
-  pasteTextAttachment(selected, "paste", file);
-
-  expect(selected.state.doc.toJSON()).toEqual(caret.state.doc.toJSON());
-  expect(selected.state.selection.toJSON()).toEqual(caret.state.selection.toJSON());
-  expect(count(selected.state.doc, "composer_attachment")).toBe(1);
-  caret.destroy();
-  selected.destroy();
-});
-
-it.each(["caret", "backward range", "all"] as const)(
-  "preserves code blocks and the %s selection when pasting an attachment",
-  (kind) => {
-    const editor = headlessEditor("Heading\n\n```ts\n  alpha\nbeta  \n```");
-    const before = editor.state.doc;
-    const start = textPosition(editor, "alpha");
-    const selection =
-      kind === "all"
-        ? new AllSelection(before)
-        : TextSelection.create(before, start + 4, kind === "caret" ? start + 4 : start);
-    editor.view.dispatch(editor.state.tr.setSelection(selection));
-
-    pasteTextAttachment(editor, "paste", new File(["synthetic"], "pasted-text.txt"));
-
-    const { doc, selection: after } = editor.state;
-    expect(doc.childCount).toBe(before.childCount + 1);
-    expect(doc.firstChild?.eq(before.firstChild!)).toBe(true);
-    expect(doc.child(1).eq(before.child(1))).toBe(true);
-    expect(doc.lastChild?.type.name).toBe("paragraph");
-    expect(count(doc, "composer_attachment")).toBe(1);
-    if (kind === "all") {
-      expect(after.from).toBe(1);
-      expect(after.to).toBe(before.content.size - 1);
-      expect(editorAttachmentKeys(after.content().content).size).toBe(0);
-      expect(after.content().content.textBetween(0, after.content().content.size, "\n")).toBe(
-        before.textBetween(0, before.content.size, "\n"),
-      );
-    } else {
-      expect(after.toJSON()).toEqual(selection.toJSON());
-    }
-    editor.destroy();
-  },
-);
-
-it("preserves a horizontal rule and its node selection when pasting an attachment", () => {
-  const editor = headlessEditor("---");
-  const before = editor.state.doc;
-  const selection = NodeSelection.create(before, 0);
-  editor.view.dispatch(editor.state.tr.setSelection(selection));
-
-  pasteTextAttachment(editor, "paste", new File(["synthetic"], "pasted-text.txt"));
-
-  const { doc, selection: after } = editor.state;
-  expect(doc.firstChild?.type.name).toBe("horizontalRule");
-  expect(doc.firstChild?.eq(before.firstChild!)).toBe(true);
-  expect(doc.lastChild?.type.name).toBe("paragraph");
-  expect(count(doc, "composer_attachment")).toBe(1);
-  expect(after.toJSON()).toEqual(selection.toJSON());
-  editor.destroy();
-});
-
-it("keeps a rule-only Select All on the rule and excludes the pasted attachment", () => {
-  const editor = headlessEditor("---");
-  editor.view.dispatch(editor.state.tr.setSelection(new AllSelection(editor.state.doc)));
-  pasteTextAttachment(editor, "paste", new File(["synthetic"], "pasted-text.txt"));
-  expect(editor.state.selection.toJSON()).toEqual({ type: "node", anchor: 0 });
-  expect(editor.state.selection.content().content.firstChild?.type.name).toBe("horizontalRule");
-  expect(count(editor.state.doc, "composer_attachment")).toBe(1);
-  editor.destroy();
-});
-
-it.each(["---\n\n---", "---\n\nKeep this\n\n---", "---\n\nKeep this", "Keep this\n\n---"])(
-  "uses regular paste when Select All includes rules outside the text range (%j)",
-  (markdown) => {
-    const editor = headlessEditor(markdown);
-    const before = editor.state.doc;
-    const selection = new AllSelection(before);
-    editor.view.dispatch(editor.state.tr.setSelection(selection));
-    const text = "x".repeat(4096);
-    const file = new File([text], "pasted-text.txt");
-    const unexpected = () => {
-      throw new Error("Unexpected attachment registration or removal");
-    };
-
-    expect(pasteEditorAttachment(editor, file, unexpected, unexpected)).toBe(false);
-    expect(editor.state.doc.eq(before)).toBe(true);
-    expect(editor.state.selection.eq(selection)).toBe(true);
-    insert(editor, text);
-    expect(draft(editor)).toBe(text);
-    editor.destroy();
-  },
-);
-
-it("keeps a Select All spanning list items and an internal rule outside the new attachment", () => {
-  const editor = headlessEditor("- First\n- Second\n\n---\n\n1. Last");
-  const before = editor.state.doc;
-  const selection = new AllSelection(before);
-  editor.view.dispatch(editor.state.tr.setSelection(selection));
-
-  pasteTextAttachment(editor, "paste", new File(["synthetic"], "pasted-text.txt"));
-
-  expect(editor.state.selection.content().content.eq(selection.content().content)).toBe(true);
-  expect(count(editor.state.doc, "composer_attachment")).toBe(1);
-  editor.destroy();
-});
-
-it("falls back before attachment registration when the serialized draft would overflow", () => {
-  const selected = "b".repeat(6000);
-  const tail = "-original-tail";
-  const original = "a".repeat(65_512 - selected.length - tail.length) + selected + tail;
-  const editor = headlessEditor(original);
-  const to = editor.state.doc.content.size - 1 - tail.length;
-  editor.commands.setTextSelection({ from: to - selected.length, to });
-  const replaced = "x".repeat(4096);
-  const file = new File([replaced], "pasted-text.txt");
-  const register = () => {
-    throw new Error("Unexpected attachment registration");
-  };
-  expect(pasteEditorAttachment(editor, file, register, register)).toBe(false);
-  expect(draft(editor)).toBe(original);
-  insert(editor, replaced);
-  const fallback = draft(editor);
-  expect(fallback.length).toBe(63_608);
-  expect(fallback.endsWith(replaced + tail)).toBe(true);
-  expect(count(editor.state.doc, "composer_attachment")).toBe(0);
-  editor.destroy();
-});
-
-it("preserves the direction and endpoints of an inline backward selection", () => {
-  const editor = headlessEditor("Before selected after");
-  const start = textPosition(editor, "selected");
-  const selection = TextSelection.create(editor.state.doc, start + "selected".length, start);
-  editor.view.dispatch(editor.state.tr.setSelection(selection));
-
-  pasteTextAttachment(editor, "paste", new File(["synthetic"], "pasted-text.txt"));
-
-  expect(editor.state.selection.toJSON()).toEqual(selection.toJSON());
-  expect(count(editor.state.doc, "composer_attachment")).toBe(1);
-  editor.destroy();
-});
-
-it("falls back to replacing the selection when a text attachment would exceed the citation limit", () => {
-  const quote = serializeCitation({
-    version: 1,
-    threadId: "thread",
-    messageId: "message",
-    text: "Synthetic quote",
-    start: 0,
-    end: 15,
-    prefix: "",
-    suffix: "",
+it("measures an inline paste by the serialized draft it would produce", () => {
+  const editor = headlessEditor("Before [notes.txt](attachment:k1) after");
+  let chip = -1;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === "composer_attachment") chip = pos;
   });
-  const selected = 6000;
-  const padding = CITATION_INPUT_LIMIT - expandAssistantCitations(quote).length - selected - 3;
-  const editor = headlessEditor(quote + " " + "a".repeat(padding) + "b".repeat(selected));
-  for (const plugin of editor.extensionManager.plugins) {
-    if (plugin.spec.filterTransaction) editor.registerPlugin(plugin);
-  }
-  editor.registerPlugin(history());
-  const original = draft(editor);
-  expect(citationInputFits(original)).toBe(true);
-  const end = editor.state.doc.content.size - 1;
-  editor.commands.setTextSelection({ from: end - selected, to: end });
-  const file = new File(["x".repeat(4096)], "pasted-text.txt");
-  let registered = false;
-  const register = () => {
-    registered = true;
-    return {
-      key: crypto.randomUUID(),
-      file,
-      state: "ready" as const,
-      progress: 0,
-      reservation: Promise.resolve(undefined),
-    };
-  };
-  expect(
-    pasteEditorAttachment(editor, file, register, () => {
-      throw new Error("Unexpected attachment registration");
-    }),
-  ).toBe(false);
-  expect(draft(editor)).toBe(original);
-  expect(registered).toBe(false);
-  insert(editor, "x".repeat(4096));
-  expect(draft(editor)).toBe(original.slice(0, -selected) + "x".repeat(4096));
-  expect(undo(editor.state, editor.view.dispatch)).toBe(true);
-  expect(draft(editor)).toBe(original);
-  expect(undo(editor.state, editor.view.dispatch)).toBe(false);
+  // The chip has no plain text but serializes as a link, so replacing it shortens the draft.
+  editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, chip)));
+  expect(inlinePasteLength(editor, "yz")).toBe("Before yz after".length);
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+  expect(inlinePasteLength(editor, "!")).toBe(draft(editor).length + 1);
   editor.destroy();
 });

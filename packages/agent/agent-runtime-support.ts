@@ -242,6 +242,8 @@ export type AgentEvent<TOOLS extends ToolSet = ToolSet> =
   | { type: "model_usage"; usage: LanguageModelUsage | undefined }
   /** A new model request (turn) started. */
   | { type: "turn_start" }
+  /** The adapter is about to send a model request for the current turn. */
+  | { type: "model_request_sent" }
   /** A model request (turn) completed normally. */
   | {
       type: "turn_end";
