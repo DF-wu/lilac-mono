@@ -19,12 +19,16 @@ describe("check gates", () => {
     }
   });
 
-  test("custom media and fork typechecking run locally and in their CI groups", () => {
+  test("external plugins and fork typechecking run locally and in their CI groups", () => {
     for (const mode of ["check", "ci"] as const) {
       const gates = buildGates(workspaces, { mode });
       expect(gates.find((gate) => gate.id === "test custom-media")).toMatchObject({
         group: "tests",
         command: ["bun", "run", "test:custom-media"],
+      });
+      expect(gates.find((gate) => gate.id === "test speech")).toMatchObject({
+        group: "tests",
+        command: ["bun", "run", "test:speech"],
       });
       expect(gates.find((gate) => gate.id === "typecheck fork")).toMatchObject({
         group: "static",

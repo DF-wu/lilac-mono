@@ -67,7 +67,9 @@
     "codegen:client-protocol-compat:check": "bun apps/core/scripts/generate-client-protocol-compat.ts --check",
     "fork:footprint": "bun scripts/fork/check-upstream-footprint.ts",
     "typecheck:fork": "bunx tsc --ignoreConfig --noEmit --strict --skipLibCheck --target ESNext --module Preserve --moduleResolution bundler --allowImportingTsExtensions --types bun scripts/fork/*.ts",
-    "test:custom-media": "bun install --cwd=examples/plugins/custom-media --frozen-lockfile && bun run --cwd=examples/plugins/custom-media test && bun run --cwd=examples/plugins/custom-media typecheck"
+    "test:custom-media": "bun install --cwd=examples/plugins/custom-media --frozen-lockfile && bun run --cwd=examples/plugins/custom-media test && bun run --cwd=examples/plugins/custom-media typecheck",
+    "build:speech": "bun install --cwd=examples/plugins/speech --frozen-lockfile && bun run --cwd=examples/plugins/speech build",
+    "test:speech": "bun run build:speech && bun run --cwd=examples/plugins/speech typecheck && bun run --cwd=examples/plugins/speech test"
   },
   "devDependencies": {
     "@oxlint/plugins": "1.75.0",
